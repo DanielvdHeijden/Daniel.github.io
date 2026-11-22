@@ -82,7 +82,7 @@ public class AdminTests : IClassFixture<PortfolioApiFactory>
         var gast = _factory.MaakClient();
         await gast.PostAsJsonAsync("/api/auth/login", new LoginDto { Email = email, Wachtwoord = wachtwoord });
         var admin = await _factory.MaakIngelogdeClientAsync(Roles.Admin);
-        var project = new ProjectCreateDto { Titel = "Na rolwijziging", Beschrijving = "x", Categorie = "x" };
+        var project = new ProjectCreateDto { Titel = "Na rolwijziging", Beschrijving = "x", Categorie = "x", Datum = new DateTime(2026, 1, 1) };
 
         // Act
         await admin.PostAsJsonAsync("/api/admin/editors", new RolToekennenDto { Email = email });

@@ -2,12 +2,18 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PortfolioApi.Auth;
 using PortfolioApi.Data;
+using PortfolioApi.Errors;
 using PortfolioApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Controllers
 builder.Services.AddControllers();
+
+// Foutafhandeling: elke fout gaat als ProblemDetails (RFC 9457) naar de client,
+// zodat een frontend altijd hetzelfde foutformaat krijgt (status, title, detail, traceId).
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();
@@ -82,6 +88,11 @@ if (args.Length > 0 && args[0] == "assign-role")
     Environment.ExitCode = await RolCommando.RunAsync(app.Services, args[1..]);
     return;
 }
+
+// Onverwachte fouten opvangen (GlobalExceptionHandler) en lege foutresponses,
+// zoals 401 en 403 van de cookie, ook een ProblemDetails-body geven.
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {

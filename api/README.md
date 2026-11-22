@@ -130,6 +130,21 @@ Er staan **geen** wachtwoorden of testaccounts in de repository. Je maakt ze lok
 | GET | `/api/auth/me` | Ingelogd | 200, 401 | `Me_ZonderAanmelding_Geeft401`, `RegisterEnLogin_ViaHttp_GeeftToegangTotMe` |
 | POST | `/api/admin/editors` | Admin | 200, 401, 403, 404 | `MaakEditor_AlsAdmin_Geeft200EnGastWordtEditor`, `MaakEditor_ZonderAanmelding_Geeft401`, `MaakEditor_ZonderAdminRol_Geeft403` (Gast + Editor), `MaakEditor_OnbekendeGebruiker_Geeft404`, `RolWijziging_OudeCookieWordtOngeldig_NaOpnieuwInloggenWelSchrijfrechten` |
 
+## Foutafhandeling
+
+Elke fout komt in hetzelfde formaat terug: **ProblemDetails** (`application/problem+json`, RFC 9457), met `status`, `title`, `detail` en een `traceId`. Een frontend hoeft dus maar één foutformaat af te handelen.
+
+| Situatie | Status | Waar geregeld |
+|---|---|---|
+| Ongeldige invoer (verplicht veld leeg, geen datum, te lange titel, foute URL, kapotte JSON) | 400 met per veld de foutmelding | Validatie-attributen in `Dtos/` + `[ApiController]` |
+| Niet aangemeld | 401 | Cookie-events in `Program.cs` + `UseStatusCodePages` |
+| Aangemeld, maar geen Editor/Admin | 403 | Idem |
+| Project of blogpost bestaat niet | 404 met bijv. *"Er bestaat geen project met id 5."* | Controllers (`ProjectNietGevonden` / `BlogpostNietGevonden`) |
+| Item is tussendoor door iemand anders gewijzigd of verwijderd | 409 | `Errors/GlobalExceptionHandler.cs` |
+| Onverwachte fout (bijv. database onbereikbaar) | 500, zonder stacktrace of databasedetails | `Errors/GlobalExceptionHandler.cs` (de echte fout wordt wel gelogd) |
+
+De returntypes en mogelijke statuscodes van elke route staan met `[ProducesResponseType]` in de controllers, zodat Swagger ze ook toont. Getest in `FoutafhandelingTests`.
+
 ## Tests uitvoeren
 
 Vanuit de map `api/`:

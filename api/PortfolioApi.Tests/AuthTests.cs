@@ -207,7 +207,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
         // Act
         var logout = await client.PostAsync("/api/auth/logout", null);
         var schrijven = await client.PostAsJsonAsync("/api/projects",
-            new ProjectCreateDto { Titel = "Na logout", Beschrijving = "x", Categorie = "x" });
+            new ProjectCreateDto { Titel = "Na logout", Beschrijving = "x", Categorie = "x", Datum = new DateTime(2026, 1, 1) });
 
         // Assert
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
