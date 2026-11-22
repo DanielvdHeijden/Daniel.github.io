@@ -143,7 +143,7 @@ Elke fout komt in hetzelfde formaat terug: **ProblemDetails** (`application/prob
 | Item is tussendoor door iemand anders gewijzigd of verwijderd | 409 | `Errors/GlobalExceptionHandler.cs` |
 | Onverwachte fout (bijv. database onbereikbaar) | 500, zonder stacktrace of databasedetails | `Errors/GlobalExceptionHandler.cs` (de echte fout wordt wel gelogd) |
 
-De returntypes en mogelijke statuscodes van elke route staan met `[ProducesResponseType]` in de controllers, zodat Swagger ze ook toont. Getest in `FoutafhandelingTests`.
+De foutafhandeling is getest in `FoutafhandelingTests`.
 
 ## Tests uitvoeren
 

@@ -25,8 +25,6 @@ public class AuthController : ControllerBase
     // POST /api/auth/register
     // Maakt een gebruiker aan en geeft die altijd (en alleen) de rol Gast.
     [HttpPost("register")]
-    [ProducesResponseType(StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<GebruikerDto>> Register(RegisterDto dto)
     {
         var user = new IdentityUser { UserName = dto.Email, Email = dto.Email };
@@ -43,8 +41,6 @@ public class AuthController : ControllerBase
     // POST /api/auth/login
     // Bij succes zet SignInManager de authenticatiecookie in de response.
     [HttpPost("login")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<GebruikerDto>> Login(LoginDto dto)
     {
         var result = await _signInManager.PasswordSignInAsync(
@@ -63,7 +59,6 @@ public class AuthController : ControllerBase
     // POST /api/auth/logout
     [HttpPost("logout")]
     [Authorize]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout()
     {
         await _signInManager.SignOutAsync();
@@ -74,8 +69,6 @@ public class AuthController : ControllerBase
     // Handig voor de latere SPA: wie is er ingelogd en met welke rollen?
     [HttpGet("me")]
     [Authorize]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<GebruikerDto>> Me()
     {
         var user = await _userManager.GetUserAsync(User);

@@ -21,14 +21,16 @@ public class AdminController : ControllerBase
 
     // POST /api/admin/editors
     [HttpPost("editors")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GebruikerDto>> MaakEditor(RolToekennenDto dto)
     {
         var gebruiker = await _rolService.KenRolToeAsync(dto.Email, Roles.Editor);
-        if (gebruiker == null) return NotFound();
+        if (gebruiker == null)
+        {
+            return Problem(
+                title: "Gebruiker niet gevonden",
+                detail: $"Er bestaat geen gebruiker met e-mailadres {dto.Email}.",
+                statusCode: StatusCodes.Status404NotFound);
+        }
 
         return Ok(gebruiker);
     }

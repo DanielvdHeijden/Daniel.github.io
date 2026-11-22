@@ -22,7 +22,6 @@ public class ProjectsController : ControllerBase
 
     // GET /api/projects
     [HttpGet]
-    [ProducesResponseType(typeof(List<ProjectDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<ProjectDto>>> GetAll()
     {
         return Ok(await _service.GetAllAsync());
@@ -30,8 +29,6 @@ public class ProjectsController : ControllerBase
 
     // GET /api/projects/5
     [HttpGet("{id:int}")]
-    [ProducesResponseType(typeof(ProjectDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProjectDto>> GetById(int id)
     {
         var project = await _service.GetByIdAsync(id);
@@ -43,10 +40,6 @@ public class ProjectsController : ControllerBase
     // POST /api/projects
     [HttpPost]
     [Authorize(Policy = Policies.Schrijven)] // alleen Editor of Admin; anders 401/403
-    [ProducesResponseType(typeof(ProjectDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ProjectDto>> Create(ProjectCreateDto dto)
     {
         var project = await _service.CreateAsync(dto);
@@ -56,11 +49,6 @@ public class ProjectsController : ControllerBase
     // PUT /api/projects/5
     [HttpPut("{id:int}")]
     [Authorize(Policy = Policies.Schrijven)] // alleen Editor of Admin; anders 401/403
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(int id, ProjectUpdateDto dto)
     {
         var updated = await _service.UpdateAsync(id, dto);
@@ -72,10 +60,6 @@ public class ProjectsController : ControllerBase
     // DELETE /api/projects/5
     [HttpDelete("{id:int}")]
     [Authorize(Policy = Policies.Schrijven)] // alleen Editor of Admin; anders 401/403
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
         var deleted = await _service.DeleteAsync(id);
