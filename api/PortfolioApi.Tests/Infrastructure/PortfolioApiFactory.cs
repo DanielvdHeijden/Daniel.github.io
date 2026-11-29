@@ -24,7 +24,16 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Een in-memory SQLite-database bestaat zolang de verbinding openstaat.
-        _connection.Open();
+        if (_connection.State != System.Data.ConnectionState.Open)
+        {
+            _connection.Open();
+
+            // Tabellen meteen aanmaken, vóórdat de API start: DbSeeder in Program.cs
+            // zet bij het opstarten de rollen in de database en heeft de tabellen dan al nodig.
+            var options = new DbContextOptionsBuilder<PortfolioDbContext>().UseSqlite(_connection).Options;
+            using var db = new PortfolioDbContext(options);
+            db.Database.EnsureCreated();
+        }
 
         builder.UseEnvironment("Testing");
 
@@ -37,17 +46,6 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
             // ...en vervangen door de geïsoleerde testdatabase.
             services.AddDbContext<PortfolioDbContext>(options => options.UseSqlite(_connection));
         });
-    }
-
-    protected override IHost CreateHost(IHostBuilder builder)
-    {
-        var host = base.CreateHost(builder);
-
-        // Tabellen aanmaken op basis van het model, inclusief de seed-rollen Gast/Editor/Admin.
-        using var scope = host.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<PortfolioDbContext>().Database.EnsureCreated();
-
-        return host;
     }
 
     // Client die cookies bewaart (zoals een browser) en geen redirects volgt,
@@ -81,6 +79,10 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
         return (email, wachtwoord);
     }
 
+    // Logt in via de loginroute van het Identity framework, met een cookie i.p.v. een token.
+    public static Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string wachtwoord) =>
+        client.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password = wachtwoord });
+
     // Maakt een gebruiker met de rol en logt via de echte HTTP-loginroute in.
     // De client die terugkomt, heeft de authenticatiecookie.
     public async Task<HttpClient> MaakIngelogdeClientAsync(string rol)
@@ -88,7 +90,7 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
         var (email, wachtwoord) = await MaakGebruikerAsync(rol);
         var client = MaakClient();
 
-        var response = await client.PostAsJsonAsync("/api/auth/login", new LoginDto { Email = email, Wachtwoord = wachtwoord });
+        var response = await LoginAsync(client, email, wachtwoord);
         response.EnsureSuccessStatusCode();
 
         return client;

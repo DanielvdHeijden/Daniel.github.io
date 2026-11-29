@@ -1,16 +1,16 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using PortfolioApi.Auth;
 using PortfolioApi.Dtos;
 
 namespace PortfolioApi.Controllers;
 
-// Registratie, login en logout met ASP.NET Core Identity.
-// Na een geslaagde login stuurt de API een authenticatiecookie mee (HttpOnly).
-// Een SPA kan zich later met dezelfde routes aanmelden.
+// Registreren en inloggen doet het Identity framework zelf (MapIdentityApi in Program.cs).
+// Het framework heeft alleen geen route om uit te loggen, en /manage/info geeft geen rollen terug.
+// Deze twee kleine routes vullen dat aan.
 [ApiController]
 [Route("api/auth")]
+[Authorize]
 public class AuthController : ControllerBase
 {
     private readonly UserManager<IdentityUser> _userManager;
@@ -22,43 +22,9 @@ public class AuthController : ControllerBase
         _signInManager = signInManager;
     }
 
-    // POST /api/auth/register
-    // Maakt een gebruiker aan en geeft die altijd (en alleen) de rol Gast.
-    [HttpPost("register")]
-    public async Task<ActionResult<GebruikerDto>> Register(RegisterDto dto)
-    {
-        var user = new IdentityUser { UserName = dto.Email, Email = dto.Email };
-
-        var result = await _userManager.CreateAsync(user, dto.Wachtwoord);
-        if (!result.Succeeded) return IdentityFout(result);
-
-        result = await _userManager.AddToRoleAsync(user, Roles.Gast);
-        if (!result.Succeeded) return IdentityFout(result);
-
-        return Created("/api/auth/me", await NaarDto(user));
-    }
-
-    // POST /api/auth/login
-    // Bij succes zet SignInManager de authenticatiecookie in de response.
-    [HttpPost("login")]
-    public async Task<ActionResult<GebruikerDto>> Login(LoginDto dto)
-    {
-        var result = await _signInManager.PasswordSignInAsync(
-            dto.Email, dto.Wachtwoord, isPersistent: false, lockoutOnFailure: true);
-
-        if (!result.Succeeded)
-        {
-            // Bewust dezelfde melding voor "onbekend e-mailadres" en "fout wachtwoord".
-            return Problem(title: "Ongeldige inloggegevens", statusCode: StatusCodes.Status401Unauthorized);
-        }
-
-        var user = await _userManager.FindByEmailAsync(dto.Email);
-        return Ok(await NaarDto(user!));
-    }
-
     // POST /api/auth/logout
+    // Verwijdert de authenticatiecookie.
     [HttpPost("logout")]
-    [Authorize]
     public async Task<IActionResult> Logout()
     {
         await _signInManager.SignOutAsync();
@@ -66,31 +32,18 @@ public class AuthController : ControllerBase
     }
 
     // GET /api/auth/me
-    // Handig voor de latere SPA: wie is er ingelogd en met welke rollen?
+    // Wie is er ingelogd en met welke rollen? Handig voor de latere SPA.
     [HttpGet("me")]
-    [Authorize]
     public async Task<ActionResult<GebruikerDto>> Me()
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Unauthorized();
 
-        return Ok(await NaarDto(user));
-    }
-
-    private async Task<GebruikerDto> NaarDto(IdentityUser user) => new()
-    {
-        Id = user.Id,
-        Email = user.Email ?? "",
-        Rollen = (await _userManager.GetRolesAsync(user)).ToList()
-    };
-
-    // Zet Identity-fouten (bijv. zwak wachtwoord, e-mail al in gebruik) om naar een 400 ValidationProblem.
-    private ActionResult IdentityFout(IdentityResult result)
-    {
-        foreach (var error in result.Errors)
+        return Ok(new GebruikerDto
         {
-            ModelState.AddModelError(error.Code, error.Description);
-        }
-        return ValidationProblem(ModelState);
+            Id = user.Id,
+            Email = user.Email ?? "",
+            Rollen = (await _userManager.GetRolesAsync(user)).ToList()
+        });
     }
 }

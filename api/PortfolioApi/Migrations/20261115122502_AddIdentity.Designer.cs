@@ -50,29 +50,6 @@ namespace PortfolioApi.Migrations
                         .HasFilter("[NormalizedName] IS NOT NULL");
 
                     b.ToTable("AspNetRoles", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e01",
-                            ConcurrencyStamp = "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e01",
-                            Name = "Gast",
-                            NormalizedName = "GAST"
-                        },
-                        new
-                        {
-                            Id = "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e02",
-                            ConcurrencyStamp = "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e02",
-                            Name = "Editor",
-                            NormalizedName = "EDITOR"
-                        },
-                        new
-                        {
-                            Id = "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e03",
-                            ConcurrencyStamp = "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e03",
-                            Name = "Admin",
-                            NormalizedName = "ADMIN"
-                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

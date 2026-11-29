@@ -8,7 +8,8 @@ using PortfolioApi.Tests.Infrastructure;
 
 namespace PortfolioApi.Tests;
 
-// Tests voor registratie, login, logout en /me met de echte Identity-configuratie.
+// Tests voor de routes van het Identity framework (register en login, via MapIdentityApi)
+// en de aanvullende routes logout en me, met de echte Identity-configuratie.
 public class AuthTests : IClassFixture<PortfolioApiFactory>
 {
     private readonly PortfolioApiFactory _factory;
@@ -29,21 +30,19 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     // ---------- POST /api/auth/register ----------
 
     [Fact]
-    public async Task Register_GeldigeGegevens_Geeft201EnRolGast()
+    public async Task Register_GeldigeGegevens_Geeft200EnRolGast()
     {
         // Arrange
         var client = _factory.MaakClient();
-        var dto = new RegisterDto { Email = PortfolioApiFactory.NieuwEmail(), Wachtwoord = PortfolioApiFactory.NieuwWachtwoord() };
+        var email = PortfolioApiFactory.NieuwEmail();
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/register", dto);
+        var response = await client.PostAsJsonAsync("/api/auth/register",
+            new { email, password = PortfolioApiFactory.NieuwWachtwoord() });
 
         // Assert
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var gebruiker = await response.Content.ReadFromJsonAsync<GebruikerDto>();
-        Assert.Equal(dto.Email, gebruiker!.Email);
-        Assert.Equal([Roles.Gast], gebruiker.Rollen);
-        Assert.Equal([Roles.Gast], await RollenInDatabaseAsync(dto.Email));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal([Roles.Gast], await RollenInDatabaseAsync(email));
     }
 
     [Theory]
@@ -54,30 +53,31 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
         // Arrange: een kwaadwillende client probeert zelf een rol mee te sturen
         var client = _factory.MaakClient();
         var email = PortfolioApiFactory.NieuwEmail();
-        var body = new { email, wachtwoord = PortfolioApiFactory.NieuwWachtwoord(), rol = gevraagdeRol, rollen = new[] { gevraagdeRol } };
+        var body = new { email, password = PortfolioApiFactory.NieuwWachtwoord(), rol = gevraagdeRol, roles = new[] { gevraagdeRol } };
 
         // Act
         var response = await client.PostAsJsonAsync("/api/auth/register", body);
 
         // Assert
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal([Roles.Gast], await RollenInDatabaseAsync(email));
     }
 
     [Fact]
-    public async Task Register_BestaandEmail_Geeft400()
+    public async Task Register_BestaandEmail_Geeft400EnRollenBlijvenGelijk()
     {
-        // Arrange
-        var (email, _) = await _factory.MaakGebruikerAsync(Roles.Gast);
+        // Arrange: een bestaande Editor
+        var (email, _) = await _factory.MaakGebruikerAsync(Roles.Editor);
         var client = _factory.MaakClient();
 
         // Act
         var response = await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterDto { Email = email, Wachtwoord = PortfolioApiFactory.NieuwWachtwoord() });
+            new { email, password = PortfolioApiFactory.NieuwWachtwoord() });
 
-        // Assert
+        // Assert: geweigerd, en de bestaande gebruiker krijgt er geen Gast bij
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("DuplicateEmail", await response.Content.ReadAsStringAsync());
+        Assert.Contains("DuplicateUserName", await response.Content.ReadAsStringAsync());
+        Assert.Equal([Roles.Editor], await RollenInDatabaseAsync(email));
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
         var email = PortfolioApiFactory.NieuwEmail();
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/register", new RegisterDto { Email = email, Wachtwoord = "kort" });
+        var response = await client.PostAsJsonAsync("/api/auth/register", new { email, password = "kort" });
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -104,31 +104,27 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
 
         // Act
         var response = await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterDto { Email = "geen-emailadres", Wachtwoord = PortfolioApiFactory.NieuwWachtwoord() });
+            new { email = "geen-emailadres", password = PortfolioApiFactory.NieuwWachtwoord() });
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("Email", await response.Content.ReadAsStringAsync());
+        Assert.Contains("InvalidEmail", await response.Content.ReadAsStringAsync());
     }
 
-    // ---------- POST /api/auth/login ----------
+    // ---------- POST /api/auth/login?useCookies=true ----------
 
     [Fact]
-    public async Task Login_GeldigeGegevens_Geeft200EnHttpOnlyAuthCookie()
+    public async Task Login_MetCookies_Geeft200EnHttpOnlyAuthCookie()
     {
         // Arrange: client zonder cookie-opslag, zodat we de Set-Cookie header zelf kunnen bekijken
         var (email, wachtwoord) = await _factory.MaakGebruikerAsync(Roles.Gast);
         var client = _factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/login", new LoginDto { Email = email, Wachtwoord = wachtwoord });
+        var response = await PortfolioApiFactory.LoginAsync(client, email, wachtwoord);
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var gebruiker = await response.Content.ReadFromJsonAsync<GebruikerDto>();
-        Assert.Equal(email, gebruiker!.Email);
-        Assert.Equal([Roles.Gast], gebruiker.Rollen);
-
         var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("portfolio.auth="));
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
     }
@@ -141,7 +137,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
         var client = _factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/login", new LoginDto { Email = email, Wachtwoord = "Fout-Wachtwoord-1!" });
+        var response = await PortfolioApiFactory.LoginAsync(client, email, "Fout-Wachtwoord-1!");
 
         // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -156,30 +152,30 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
         var client = _factory.MaakClient();
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginDto { Email = PortfolioApiFactory.NieuwEmail(), Wachtwoord = PortfolioApiFactory.NieuwWachtwoord() });
+        var response = await PortfolioApiFactory.LoginAsync(client, PortfolioApiFactory.NieuwEmail(), PortfolioApiFactory.NieuwWachtwoord());
 
         // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
-    public async Task RegisterEnLogin_ViaHttp_GeeftToegangTotMe()
+    public async Task RegisterEnLogin_ViaHttp_GeeftToegangTotMeAlsGast()
     {
         // Arrange: de volledige flow zoals een SPA hem doet
         var client = _factory.MaakClient();
-        var dto = new RegisterDto { Email = PortfolioApiFactory.NieuwEmail(), Wachtwoord = PortfolioApiFactory.NieuwWachtwoord() };
-        await client.PostAsJsonAsync("/api/auth/register", dto);
+        var email = PortfolioApiFactory.NieuwEmail();
+        var wachtwoord = PortfolioApiFactory.NieuwWachtwoord();
+        await client.PostAsJsonAsync("/api/auth/register", new { email, password = wachtwoord });
 
         // Act
-        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginDto { Email = dto.Email, Wachtwoord = dto.Wachtwoord });
+        var login = await PortfolioApiFactory.LoginAsync(client, email, wachtwoord);
         var me = await client.GetAsync("/api/auth/me");
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
         var gebruiker = await me.Content.ReadFromJsonAsync<GebruikerDto>();
-        Assert.Equal(dto.Email, gebruiker!.Email);
+        Assert.Equal(email, gebruiker!.Email);
         Assert.Equal([Roles.Gast], gebruiker.Rollen);
     }
 

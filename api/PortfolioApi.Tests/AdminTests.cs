@@ -80,14 +80,14 @@ public class AdminTests : IClassFixture<PortfolioApiFactory>
         // Arrange: een ingelogde gast
         var (email, wachtwoord) = await _factory.MaakGebruikerAsync(Roles.Gast);
         var gast = _factory.MaakClient();
-        await gast.PostAsJsonAsync("/api/auth/login", new LoginDto { Email = email, Wachtwoord = wachtwoord });
+        await PortfolioApiFactory.LoginAsync(gast, email, wachtwoord);
         var admin = await _factory.MaakIngelogdeClientAsync(Roles.Admin);
         var project = new ProjectCreateDto { Titel = "Na rolwijziging", Beschrijving = "x", Categorie = "x", Datum = new DateTime(2026, 1, 1) };
 
         // Act
         await admin.PostAsJsonAsync("/api/admin/editors", new RolToekennenDto { Email = email });
         var metOudeCookie = await gast.PostAsJsonAsync("/api/projects", project);
-        await gast.PostAsJsonAsync("/api/auth/login", new LoginDto { Email = email, Wachtwoord = wachtwoord });
+        await PortfolioApiFactory.LoginAsync(gast, email, wachtwoord);
         var naOpnieuwInloggen = await gast.PostAsJsonAsync("/api/projects", project);
 
         // Assert

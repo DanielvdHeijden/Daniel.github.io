@@ -5,7 +5,7 @@ using PortfolioApi.Dtos;
 namespace PortfolioApi.Services;
 
 // Rollen toekennen aan een bestaande gebruiker.
-// Gebruikt door de beheerroute én door het lokale commando "dotnet run -- assign-role".
+// Gebruikt door de beheerroute POST /api/admin/editors.
 public class RolService
 {
     private readonly UserManager<IdentityUser> _userManager;

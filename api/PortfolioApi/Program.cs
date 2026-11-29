@@ -10,8 +10,6 @@ var builder = WebApplication.CreateBuilder(args);
 // Controllers
 builder.Services.AddControllers();
 
-// Foutafhandeling: elke fout gaat als ProblemDetails (RFC 9457) naar de client,
-// zodat een frontend altijd hetzelfde foutformaat krijgt (status, title, detail, traceId).
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -23,34 +21,27 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddDbContext<PortfolioDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("PortfolioDb")));
 
-// Identity: gebruikers en rollen, opgeslagen via EF Core in dezelfde database.
+// Identity framework: gebruikers en rollen, opgeslagen via EF Core in dezelfde database.
+// AddIdentityApiEndpoints levert de standaardroutes (register, login, ...) die we
+// hieronder met MapIdentityApi koppelen. AddRoles zet rollen aan.
 builder.Services
-    .AddIdentity<IdentityUser, IdentityRole>(options =>
+    .AddIdentityApiEndpoints<IdentityUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
         options.Password.RequiredLength = 8;
     })
+    .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<PortfolioDbContext>();
 
-// De authenticatiecookie. Een API stuurt geen redirect naar een loginpagina,
-// maar antwoordt met 401 (niet aangemeld) of 403 (aangemeld, maar geen rechten).
+// De authenticatiecookie (bij inloggen met ?useCookies=true).
+// Een API stuurt geen redirect naar een loginpagina: .NET 10 geeft voor API-routes
+// zelf 401 (niet aangemeld) of 403 (aangemeld, maar geen rechten).
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = "portfolio.auth";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-
-    options.Events.OnRedirectToLogin = context =>
-    {
-        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        return Task.CompletedTask;
-    };
-    options.Events.OnRedirectToAccessDenied = context =>
-    {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        return Task.CompletedTask;
-    };
 });
 
 // Bij elk request controleert Identity of de security stamp van de gebruiker nog klopt.
@@ -64,7 +55,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.Schrijven, policy => policy.RequireRole(Roles.Editor, Roles.Admin))
     .AddPolicy(Policies.Beheer, policy => policy.RequireRole(Roles.Admin));
 
-// CORS voor de latere React-SPA: alleen de origins uit appsettings, mét cookies.
+// alleen de origins uit appsettings, mét cookies.
 var spaOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy
@@ -80,17 +71,9 @@ builder.Services.AddScoped<RolService>();
 
 var app = builder.Build();
 
-// Lokaal commando om een rol toe te kennen, bijvoorbeeld:
-//   dotnet run -- assign-role editor@example.com Editor
-// De API start dan niet; het commando past alleen de database aan.
-if (args.Length > 0 && args[0] == "assign-role")
-{
-    Environment.ExitCode = await RolCommando.RunAsync(app.Services, args[1..]);
-    return;
-}
+// Rollen (en eventueel lokale Editor/Admin-testgebruikers) in de database zetten.
+await DbSeeder.SeedAsync(app.Services);
 
-// Onverwachte fouten opvangen (GlobalExceptionHandler) en lege foutresponses,
-// zoals 401 en 403 van de cookie, ook een ProblemDetails-body geven.
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -106,6 +89,13 @@ app.UseCors();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// De standaardroutes van het Identity framework onder /api/auth:
+// POST /api/auth/register, POST /api/auth/login?useCookies=true, GET /api/auth/manage/info, ...
+// Na registratie krijgt de nieuwe gebruiker de rol Gast (zie Auth/GastRolFilter.cs).
+app.MapGroup("/api/auth")
+    .MapIdentityApi<IdentityUser>()
+    .GeefNieuweGebruikersRolGast();
 
 app.MapControllers();
 

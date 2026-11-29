@@ -158,16 +158,6 @@ namespace PortfolioApi.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.InsertData(
-                table: "AspNetRoles",
-                columns: new[] { "Id", "ConcurrencyStamp", "Name", "NormalizedName" },
-                values: new object[,]
-                {
-                    { "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e01", "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e01", "Gast", "GAST" },
-                    { "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e02", "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e02", "Editor", "EDITOR" },
-                    { "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e03", "8d4c5a3e-1f0b-4c7e-9a51-0a1b2c3d4e03", "Admin", "ADMIN" }
-                });
-
             migrationBuilder.CreateIndex(
                 name: "IX_AspNetRoleClaims_RoleId",
                 table: "AspNetRoleClaims",
