@@ -4,8 +4,7 @@ using PortfolioApi.Dtos;
 
 namespace PortfolioApi.Services;
 
-// Rollen toekennen aan een bestaande gebruiker.
-// Gebruikt door de beheerroute POST /api/admin/editors.
+// Rol toekennen aan een bestaande gebruiker (voor POST /api/admin/editors).
 public class RolService
 {
     private readonly UserManager<IdentityUser> _userManager;
@@ -15,8 +14,7 @@ public class RolService
         _userManager = userManager;
     }
 
-    // Vervangt de rollen van de gebruiker door precies deze ene rol.
-    // Geeft null terug als de gebruiker niet bestaat.
+    // Vervangt alle rollen door deze ene. Null als de gebruiker niet bestaat.
     public async Task<GebruikerDto?> KenRolToeAsync(string email, string rol)
     {
         if (!Roles.Alle.Contains(rol))
@@ -29,8 +27,7 @@ public class RolService
         await _userManager.RemoveFromRolesAsync(user, huidig);
         await _userManager.AddToRoleAsync(user, rol);
 
-        // Nieuwe security stamp: bestaande cookies van deze gebruiker worden ongeldig,
-        // dus na een rolwijziging moet de gebruiker opnieuw inloggen.
+        // Oude cookie ongeldig: de gebruiker moet opnieuw inloggen.
         await _userManager.UpdateSecurityStampAsync(user);
 
         return new GebruikerDto

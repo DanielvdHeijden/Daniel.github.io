@@ -35,8 +35,6 @@ public class ProjectsTests : IClassFixture<PortfolioApiFactory>
         Datum = new DateTime(2026, 4, 20)
     };
 
-    // ---------- GET /api/projects ----------
-
     [Fact]
     public async Task GetAll_ZonderAanmelding_Geeft200MetProjecten()
     {
@@ -54,8 +52,6 @@ public class ProjectsTests : IClassFixture<PortfolioApiFactory>
         Assert.Equal("Project voor GetAll", gevonden.Titel);
         Assert.Equal("School", gevonden.Categorie);
     }
-
-    // ---------- GET /api/projects/{id} ----------
 
     [Fact]
     public async Task GetById_BestaandId_Geeft200MetJuisteGegevens()
@@ -89,8 +85,6 @@ public class ProjectsTests : IClassFixture<PortfolioApiFactory>
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
-
-    // ---------- POST /api/projects ----------
 
     [Theory]
     [InlineData(Roles.Editor)]
@@ -167,8 +161,6 @@ public class ProjectsTests : IClassFixture<PortfolioApiFactory>
         Assert.Contains("Categorie", body);
         Assert.False(await _factory.MetDatabaseAsync(db => db.Projects.AnyAsync(p => p.Beschrijving == "Ongeldig project zonder titel")));
     }
-
-    // ---------- PUT /api/projects/{id} ----------
 
     [Theory]
     [InlineData(Roles.Editor)]
@@ -254,8 +246,6 @@ public class ProjectsTests : IClassFixture<PortfolioApiFactory>
         var inDb = await _factory.MetDatabaseAsync(db => db.Projects.AsNoTracking().SingleAsync(p => p.Id == bestaand.Id));
         Assert.Equal(bestaand.Titel, inDb.Titel);
     }
-
-    // ---------- DELETE /api/projects/{id} ----------
 
     [Theory]
     [InlineData(Roles.Editor)]

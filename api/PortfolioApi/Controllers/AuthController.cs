@@ -5,9 +5,7 @@ using PortfolioApi.Dtos;
 
 namespace PortfolioApi.Controllers;
 
-// Registreren en inloggen doet het Identity framework zelf (MapIdentityApi in Program.cs).
-// Het framework heeft alleen geen route om uit te loggen, en /manage/info geeft geen rollen terug.
-// Deze twee kleine routes vullen dat aan.
+// Aanvulling op MapIdentityApi: die heeft geen logout en geeft geen rollen terug.
 [ApiController]
 [Route("api/auth")]
 [Authorize]
@@ -23,7 +21,6 @@ public class AuthController : ControllerBase
     }
 
     // POST /api/auth/logout
-    // Verwijdert de authenticatiecookie.
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
@@ -32,7 +29,6 @@ public class AuthController : ControllerBase
     }
 
     // GET /api/auth/me
-    // Wie is er ingelogd en met welke rollen? Handig voor de latere SPA.
     [HttpGet("me")]
     public async Task<ActionResult<GebruikerDto>> Me()
     {

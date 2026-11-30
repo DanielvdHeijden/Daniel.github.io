@@ -8,8 +8,7 @@ using PortfolioApi.Tests.Infrastructure;
 
 namespace PortfolioApi.Tests;
 
-// Tests voor de routes van het Identity framework (register en login, via MapIdentityApi)
-// en de aanvullende routes logout en me, met de echte Identity-configuratie.
+// Tests voor register, login, logout en me.
 public class AuthTests : IClassFixture<PortfolioApiFactory>
 {
     private readonly PortfolioApiFactory _factory;
@@ -26,8 +25,6 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
         var user = await userManager.FindByEmailAsync(email);
         return user == null ? [] : await userManager.GetRolesAsync(user);
     }
-
-    // ---------- POST /api/auth/register ----------
 
     [Fact]
     public async Task Register_GeldigeGegevens_Geeft200EnRolGast()
@@ -111,8 +108,6 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
         Assert.Contains("InvalidEmail", await response.Content.ReadAsStringAsync());
     }
 
-    // ---------- POST /api/auth/login?useCookies=true ----------
-
     [Fact]
     public async Task Login_MetCookies_Geeft200EnHttpOnlyAuthCookie()
     {
@@ -178,8 +173,6 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
         Assert.Equal(email, gebruiker!.Email);
         Assert.Equal([Roles.Gast], gebruiker.Rollen);
     }
-
-    // ---------- GET /api/auth/me en POST /api/auth/logout ----------
 
     [Fact]
     public async Task Me_ZonderAanmelding_Geeft401()

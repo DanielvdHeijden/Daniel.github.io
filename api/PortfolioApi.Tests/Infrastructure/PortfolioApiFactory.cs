@@ -14,22 +14,19 @@ using PortfolioApi.Models;
 
 namespace PortfolioApi.Tests.Infrastructure;
 
-// Start de echte API (zelfde Program.cs, controllers, Identity en autorisatie) in het geheugen.
-// Alleen de database wordt vervangen: een SQLite in-memory database per factory,
-// zodat de tests nooit de gewone LocalDB-database aanraken.
+// Start de echte API in het geheugen, met een eigen SQLite-testdatabase in plaats van LocalDB.
 public class PortfolioApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // Een in-memory SQLite-database bestaat zolang de verbinding openstaat.
+        // De in-memory database bestaat zolang de verbinding openstaat.
         if (_connection.State != System.Data.ConnectionState.Open)
         {
             _connection.Open();
 
-            // Tabellen meteen aanmaken, vóórdat de API start: DbSeeder in Program.cs
-            // zet bij het opstarten de rollen in de database en heeft de tabellen dan al nodig.
+            // Tabellen vóór het starten aanmaken, want de seeder heeft ze direct nodig.
             var options = new DbContextOptionsBuilder<PortfolioDbContext>().UseSqlite(_connection).Options;
             using var db = new PortfolioDbContext(options);
             db.Database.EnsureCreated();
@@ -39,17 +36,15 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices(services =>
         {
-            // De SQL Server-registratie uit Program.cs verwijderen...
+            // SQL Server vervangen door de testdatabase.
             services.RemoveAll<DbContextOptions<PortfolioDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<PortfolioDbContext>>();
 
-            // ...en vervangen door de geïsoleerde testdatabase.
             services.AddDbContext<PortfolioDbContext>(options => options.UseSqlite(_connection));
         });
     }
 
-    // Client die cookies bewaart (zoals een browser) en geen redirects volgt,
-    // zodat we de echte statuscodes 401/403 zien.
+    // Bewaart cookies zoals een browser.
     public HttpClient MaakClient() => CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost"),
@@ -57,12 +52,11 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
         HandleCookies = true
     });
 
-    // Willekeurig testwachtwoord: er staan geen vaste wachtwoorden in de repository.
+    // Willekeurig, zodat er geen vaste wachtwoorden in de repository staan.
     public static string NieuwWachtwoord() => $"Test-{Guid.NewGuid():N}aA1!";
 
     public static string NieuwEmail() => $"test-{Guid.NewGuid():N}@example.com";
 
-    // Maakt direct in de testdatabase een gebruiker met de opgegeven rol.
     public async Task<(string Email, string Wachtwoord)> MaakGebruikerAsync(string rol)
     {
         var email = NieuwEmail();
@@ -79,12 +73,10 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
         return (email, wachtwoord);
     }
 
-    // Logt in via de loginroute van het Identity framework, met een cookie i.p.v. een token.
     public static Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string wachtwoord) =>
         client.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password = wachtwoord });
 
-    // Maakt een gebruiker met de rol en logt via de echte HTTP-loginroute in.
-    // De client die terugkomt, heeft de authenticatiecookie.
+    // Client die als gebruiker met deze rol is ingelogd.
     public async Task<HttpClient> MaakIngelogdeClientAsync(string rol)
     {
         var (email, wachtwoord) = await MaakGebruikerAsync(rol);
@@ -96,7 +88,7 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
         return client;
     }
 
-    // Testdata rechtstreeks in de database zetten (Arrange), los van de route die getest wordt.
+    // Testdata direct in de database, los van de route die getest wordt.
     public async Task<Project> VoegProjectToeAsync(string titel = "Bestaand project")
     {
         using var scope = Services.CreateScope();
@@ -131,7 +123,7 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
         return blogpost;
     }
 
-    // Leest de database direct uit, om te controleren wat POST/PUT/DELETE echt hebben gedaan.
+    // Om te controleren wat POST/PUT/DELETE echt hebben gedaan.
     public async Task<T> MetDatabaseAsync<T>(Func<PortfolioDbContext, Task<T>> actie)
     {
         using var scope = Services.CreateScope();

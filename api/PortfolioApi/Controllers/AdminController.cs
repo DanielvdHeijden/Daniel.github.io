@@ -6,7 +6,7 @@ using PortfolioApi.Services;
 
 namespace PortfolioApi.Controllers;
 
-// Beveiligde beheerroute (uitbreiding): een Admin maakt van een Gast een Editor.
+// Uitbreiding: een Admin maakt van een Gast een Editor.
 [ApiController]
 [Route("api/admin")]
 [Authorize(Policy = Policies.Beheer)]

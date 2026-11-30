@@ -6,9 +6,7 @@ using PortfolioApi.Services;
 
 namespace PortfolioApi.Controllers;
 
-// HTTP-laag voor projecten: ontvangt het request en kiest het juiste HTTP-resultaat.
-// De echte logica zit in ProjectService.
-// Fouten gaan altijd als ProblemDetails terug (400 validatie, 401/403 rechten, 404 niet gevonden).
+// HTTP-laag voor projecten; de logica zit in ProjectService.
 [ApiController]
 [Route("api/projects")]
 public class ProjectsController : ControllerBase
@@ -68,7 +66,6 @@ public class ProjectsController : ControllerBase
         return NoContent();
     }
 
-    // Eén plek voor de 404-melding, zodat die overal hetzelfde is.
     private ObjectResult ProjectNietGevonden(int id) => Problem(
         title: "Project niet gevonden",
         detail: $"Er bestaat geen project met id {id}.",

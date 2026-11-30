@@ -5,8 +5,7 @@ using PortfolioApi.Models;
 
 namespace PortfolioApi.Services;
 
-// Applicatielogica voor blogposts.
-// Hier praten we met de database en zetten we entiteiten om naar DTO's.
+// Logica voor blogposts: database en omzetting naar DTO's.
 public class BlogpostService
 {
     private readonly PortfolioDbContext _db;
@@ -68,7 +67,6 @@ public class BlogpostService
         return true;
     }
 
-    // Omzetting van entiteit naar DTO: op één plek.
     private static BlogpostDto ToDto(Blogpost blogpost)
     {
         return new BlogpostDto

@@ -8,7 +8,7 @@ public class RolToekennenDto
     [Required, EmailAddress] public string Email { get; set; } = "";
 }
 
-// Uitvoer: gegevens van een gebruiker (nooit het wachtwoord of de hash).
+// Uitvoer: gebruiker zonder wachtwoord(hash).
 public class GebruikerDto
 {
     public string Id { get; set; } = "";

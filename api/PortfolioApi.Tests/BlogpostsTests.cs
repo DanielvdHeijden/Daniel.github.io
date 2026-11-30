@@ -31,8 +31,6 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
         Publicatiedatum = new DateTime(2026, 6, 30)
     };
 
-    // ---------- GET /api/blogposts ----------
-
     [Fact]
     public async Task GetAll_ZonderAanmelding_Geeft200MetBlogposts()
     {
@@ -50,8 +48,6 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
         Assert.Equal("Blogpost voor GetAll", gevonden.Titel);
         Assert.Equal(bestaand.Inhoud, gevonden.Inhoud);
     }
-
-    // ---------- GET /api/blogposts/{id} ----------
 
     [Fact]
     public async Task GetById_BestaandId_Geeft200MetJuisteGegevens()
@@ -84,8 +80,6 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
-
-    // ---------- POST /api/blogposts ----------
 
     [Theory]
     [InlineData(Roles.Editor)]
@@ -156,8 +150,6 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
         Assert.Contains("Inhoud", await response.Content.ReadAsStringAsync());
         Assert.False(await _factory.MetDatabaseAsync(db => db.Blogposts.AnyAsync(b => b.Titel == "Blogpost zonder inhoud")));
     }
-
-    // ---------- PUT /api/blogposts/{id} ----------
 
     [Theory]
     [InlineData(Roles.Editor)]
@@ -241,8 +233,6 @@ public class BlogpostsTests : IClassFixture<PortfolioApiFactory>
         var inDb = await _factory.MetDatabaseAsync(db => db.Blogposts.AsNoTracking().SingleAsync(b => b.Id == bestaand.Id));
         Assert.Equal(bestaand.Titel, inDb.Titel);
     }
-
-    // ---------- DELETE /api/blogposts/{id} ----------
 
     [Theory]
     [InlineData(Roles.Editor)]

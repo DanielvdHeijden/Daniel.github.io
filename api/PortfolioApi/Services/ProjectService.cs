@@ -5,8 +5,7 @@ using PortfolioApi.Models;
 
 namespace PortfolioApi.Services;
 
-// Applicatielogica voor projecten.
-// Hier praten we met de database en zetten we entiteiten om naar DTO's.
+// Logica voor projecten: database en omzetting naar DTO's.
 public class ProjectService
 {
     private readonly PortfolioDbContext _db;
@@ -72,7 +71,6 @@ public class ProjectService
         return true;
     }
 
-    // Omzetting van entiteit naar DTO: op één plek.
     private static ProjectDto ToDto(Project project)
     {
         return new ProjectDto

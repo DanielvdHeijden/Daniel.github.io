@@ -9,8 +9,7 @@ using PortfolioApi.Tests.Infrastructure;
 
 namespace PortfolioApi.Tests;
 
-// Tests voor de foutafhandeling: elke fout komt als ProblemDetails terug,
-// met een duidelijke melding en zonder interne details.
+// Elke fout komt als ProblemDetails terug, zonder interne details.
 public class FoutafhandelingTests : IClassFixture<PortfolioApiFactory>
 {
     private const string ProblemJson = "application/problem+json";
@@ -21,8 +20,6 @@ public class FoutafhandelingTests : IClassFixture<PortfolioApiFactory>
     {
         _factory = factory;
     }
-
-    // ---------- 404: niet gevonden ----------
 
     [Theory]
     [InlineData("/api/projects/999999", "Project niet gevonden", "Er bestaat geen project met id 999999.")]
@@ -57,8 +54,6 @@ public class FoutafhandelingTests : IClassFixture<PortfolioApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    // ---------- 401 / 403: ook met een ProblemDetails-body ----------
-
     [Fact]
     public async Task ZonderAanmelding_Geeft401MetProblemDetails()
     {
@@ -90,8 +85,6 @@ public class FoutafhandelingTests : IClassFixture<PortfolioApiFactory>
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
         Assert.Equal(403, problem!.Status);
     }
-
-    // ---------- 400: ongeldige invoer, met per veld de fout ----------
 
     [Theory]
     [InlineData("""{ "titel": "Zonder datum", "beschrijving": "x", "categorie": "x" }""", "Datum", "Datum is verplicht.")]
@@ -166,8 +159,7 @@ public class FoutafhandelingTests : IClassFixture<PortfolioApiFactory>
     [InlineData("/api/auth/register")]
     public async Task IdentityRoute_OngeldigeJsonInDevelopment_Geeft400GeenServerfout(string url)
     {
-        // Arrange: in Development gooien de Identity-routes bij kapotte JSON een exception.
-        // Die moet als 400 terugkomen, niet als 500. (Komma na het laatste veld, zoals in Swagger.)
+        // Arrange: in Development geeft kapotte JSON een exception; die moet 400 worden, geen 500
         using var factory = new PortfolioApiFactory();
         using var development = factory.WithWebHostBuilder(b => b.UseEnvironment("Development"));
         var client = development.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
@@ -182,13 +174,10 @@ public class FoutafhandelingTests : IClassFixture<PortfolioApiFactory>
         Assert.Equal("Ongeldig verzoek", problem!.Title);
     }
 
-    // ---------- 500: onverwachte fout ----------
-
     [Fact]
     public async Task OnverwachteFout_Geeft500ZonderInterneDetails()
     {
-        // Arrange: een eigen API-instantie waarin we de database "kapot" maken,
-        // zodat de andere tests hier geen last van hebben.
+        // Arrange: eigen API-instantie met een kapotte database
         using var factory = new PortfolioApiFactory();
         var client = factory.MaakClient();
         await factory.MetDatabaseAsync(db => db.Database.ExecuteSqlRawAsync("DROP TABLE Projects"));

@@ -13,8 +13,7 @@ public class ProjectDto
     public DateTime Datum { get; set; }
 }
 
-// Invoer voor POST: geen Id, die maakt de database zelf.
-// Klopt de invoer niet, dan geeft [ApiController] automatisch 400 met per veld de fout.
+// Invoer voor POST. Ongeldige invoer geeft automatisch 400.
 public class ProjectCreateDto
 {
     [Required(ErrorMessage = "Titel is verplicht.")]
@@ -31,12 +30,12 @@ public class ProjectCreateDto
     [Url(ErrorMessage = "GitHubUrl moet een geldige URL zijn (bijv. https://github.com/...).")]
     public string? GitHubUrl { get; set; }
 
-    // Nullable + Required: zonder datum volgt 400, in plaats van stilletjes 0001-01-01.
+    // Nullable, anders wordt een ontbrekende datum 0001-01-01.
     [Required(ErrorMessage = "Datum is verplicht.")]
     public DateTime? Datum { get; set; }
 }
 
-// Invoer voor PUT: het Id staat in de URL. Zelfde regels als bij aanmaken.
+// Invoer voor PUT: zelfde regels als bij aanmaken.
 public class ProjectUpdateDto : ProjectCreateDto
 {
 }
