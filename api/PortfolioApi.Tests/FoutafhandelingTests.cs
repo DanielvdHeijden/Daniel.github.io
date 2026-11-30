@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PortfolioApi.Auth;
@@ -158,6 +159,27 @@ public class FoutafhandelingTests : IClassFixture<PortfolioApiFactory>
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
+    [InlineData("/api/auth/login?useCookies=true")]
+    [InlineData("/api/auth/register")]
+    public async Task IdentityRoute_OngeldigeJsonInDevelopment_Geeft400GeenServerfout(string url)
+    {
+        // Arrange: in Development gooien de Identity-routes bij kapotte JSON een exception.
+        // Die moet als 400 terugkomen, niet als 500. (Komma na het laatste veld, zoals in Swagger.)
+        using var factory = new PortfolioApiFactory();
+        using var development = factory.WithWebHostBuilder(b => b.UseEnvironment("Development"));
+        var client = development.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        var kapot = new StringContent("{ \"email\": \"a@example.com\", \"password\": \"Test123!\", }", Encoding.UTF8, "application/json");
+
+        // Act
+        var response = await client.PostAsync(url, kapot);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Ongeldig verzoek", problem!.Title);
     }
 
     // ---------- 500: onverwachte fout ----------

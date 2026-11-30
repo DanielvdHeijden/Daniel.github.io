@@ -26,6 +26,12 @@ public class GlobalExceptionHandler : IExceptionHandler
         // Per soort fout de juiste statuscode en een begrijpelijke melding kiezen.
         var (status, title, detail) = exception switch
         {
+            // Fout in het verzoek zelf, bijv. ongeldige JSON bij de Identity-routes (/login, /register).
+            // Dat is een fout van de client (400), geen serverfout.
+            BadHttpRequestException badRequest => (badRequest.StatusCode,
+                "Ongeldig verzoek",
+                "Het verzoek kon niet worden gelezen. Controleer of de JSON geldig is (let op komma's en aanhalingstekens)."),
+
             // Iemand anders heeft het item tussendoor gewijzigd of verwijderd.
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict,
                 "Conflict bij opslaan",
