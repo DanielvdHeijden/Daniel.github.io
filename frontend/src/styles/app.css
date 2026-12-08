@@ -1,0 +1,362 @@
+/* Aanvullingen voor de React-versie van de site. */
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+main:focus {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -60px;
+  z-index: 2000;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--hero-lime);
+  color: var(--hero-text);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 16px;
+}
+
+/* Header: aanmeldstatus */
+
+.header-account {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 14px;
+}
+
+.header-account a,
+.link-knop {
+  color: #343434;
+  font-weight: 500;
+}
+
+.header-account__user {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.rol-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--hero-lime);
+  color: var(--hero-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.link-knop {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.header-account :focus-visible,
+.main-nav a:focus-visible,
+.logo:focus-visible {
+  outline: 3px solid var(--hero-green);
+  outline-offset: 4px;
+}
+
+@media (max-width: 900px) {
+  .header-inner {
+    flex-wrap: wrap;
+    gap: 12px 24px;
+  }
+
+  .header-account__user {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Algemene pagina-opbouw */
+
+.pagina {
+  padding: 56px 32px 80px;
+  background: var(--hero-background);
+  color: var(--hero-text);
+}
+
+.pagina__kop {
+  margin-bottom: 40px;
+}
+
+.pagina__eyebrow {
+  margin: 0 0 24px;
+  color: var(--hero-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.pagina h1 {
+  margin: 0 0 24px;
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -1.5px;
+  overflow-wrap: anywhere;
+}
+
+.pagina__intro {
+  max-width: 640px;
+  margin: 0 0 28px;
+  color: var(--hero-muted);
+  font-size: 18px;
+}
+
+.detail {
+  max-width: 820px;
+}
+
+.detail__tekst {
+  font-size: 18px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.form-pagina {
+  max-width: 720px;
+}
+
+.form-pagina .contact-card h1 {
+  margin: 0 0 8px;
+  color: #fff;
+  font-size: 36px;
+  letter-spacing: -0.8px;
+}
+
+.terug-link {
+  display: inline-block;
+  margin-bottom: 28px;
+  color: var(--hero-green);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+.contact-card a {
+  color: var(--hero-lime);
+}
+
+.contact-card .btn-primary {
+  color: var(--hero-text);
+}
+
+/* Filters en kaarten */
+
+.filterbalk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.filterbalk > div {
+  flex: 1 1 200px;
+}
+
+.filterbalk label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.filterbalk input,
+.filterbalk select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #737c70;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+}
+
+.aantal {
+  color: var(--hero-muted);
+  font-size: 14px;
+}
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+.project-card a {
+  margin-top: auto;
+}
+
+.kaart-samenvatting {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .pagina {
+    padding: 36px 20px 56px;
+  }
+
+  .project-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Meldingen */
+
+.melding {
+  margin: 16px 0;
+  padding: 14px 18px;
+  border-left: 5px solid;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.melding--info {
+  border-color: #6c7671;
+  background: #eceee6;
+  color: var(--hero-text);
+}
+
+.melding--succes {
+  border-color: #3a7d23;
+  background: #e8f7d9;
+  color: #1d3d12;
+}
+
+.melding--fout {
+  border-color: #b42318;
+  background: #fdecea;
+  color: #7a1810;
+}
+
+.laadfout .btn-primary,
+.toegang-geweigerd .btn-primary {
+  cursor: pointer;
+}
+
+/* Beheer */
+
+.beheer-acties,
+.knoppenrij {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+button.btn-primary {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+  transform: none;
+}
+
+.btn-gevaar {
+  border-color: #b42318;
+  background: #b42318;
+  color: #fff;
+}
+
+.beheer-form .form-hint,
+.contact-form .form-hint {
+  margin: 0 0 10px;
+  color: #d0dbd5;
+  font-size: 13px;
+}
+
+.contact-form select {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 10px;
+  font: inherit;
+}
+
+.contact-form [aria-invalid="true"] {
+  border-color: #ffbdbd;
+}
+
+.bevestig-dialog {
+  max-width: 440px;
+  padding: 28px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--hero-text);
+}
+
+.bevestig-dialog::backdrop {
+  background: rgb(24 33 29 / 55%);
+}
+
+.bevestig-dialog h2 {
+  margin-top: 0;
+}
+
+/* Account */
+
+.gegevens {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 24px;
+  margin: 0 0 40px;
+}
+
+.gegevens dt {
+  font-weight: 600;
+}
+
+.gegevens dd {
+  margin: 0;
+}
+
+.pagina h2 {
+  margin-top: 40px;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary {
+    transition: none;
+  }
+}
