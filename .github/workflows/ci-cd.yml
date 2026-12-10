@@ -109,10 +109,10 @@ jobs:
         working-directory: api
         run: |
           dotnet tool restore
+          dotnet restore PortfolioApi/PortfolioApi.csproj
           dotnet tool run dotnet-ef migrations bundle \
             --project PortfolioApi/PortfolioApi.csproj \
             --configuration Release \
-            --self-contained --target-runtime linux-x64 \
             --output "$RUNNER_TEMP/efbundle"
 
       - uses: azure/login@v3

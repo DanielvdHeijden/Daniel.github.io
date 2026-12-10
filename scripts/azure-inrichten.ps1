@@ -208,6 +208,16 @@ if (-not (Test-Az identity federated-credential show -g $ResourceGroup --identit
         --subject "repo:${Repo}:ref:refs/heads/main" `
         --audiences api://AzureADTokenExchange --only-show-errors -o none
 }
+# GitHub gebruikt in het OIDC-token ook een vorm met vaste ID's:
+# repo:<eigenaar>@<eigenaar-id>/<repo>@<repo-id>:ref:refs/heads/main. Die vertrouwen we ook.
+$repoInfo = & gh api "repos/$Repo" --jq '"\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"'
+if ($LASTEXITCODE -ne 0) { throw "gh api repos/$Repo is mislukt." }
+if (-not (Test-Az identity federated-credential show -g $ResourceGroup --identity-name $Identity -n github-main-ids)) {
+    Invoke-Az identity federated-credential create -g $ResourceGroup --identity-name $Identity -n github-main-ids `
+        --issuer https://token.actions.githubusercontent.com `
+        --subject "repo:${repoInfo}:ref:refs/heads/main" `
+        --audiences api://AzureADTokenExchange --only-show-errors -o none
+}
 
 $rgId = Invoke-Az group show -n $ResourceGroup --query id -o tsv
 $acrId = Invoke-Az acr show -n $Acr -g $ResourceGroup --query id -o tsv

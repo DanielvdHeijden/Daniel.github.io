@@ -172,6 +172,35 @@ flowchart LR
 - **Geheimen.** Lokaal in `.env` (niet in Git), in Azure als Container App-secrets (`secretref:`) en als GitHub-secret
   `DB_CONNECTION`. GitHub meldt zich bij Azure aan met OIDC (managed identity), dus zonder opgeslagen wachtwoord.
 
+### Scenario-overzicht: controle op Azure
+
+Uitgevoerd op de live site. Testgebruikers: `editor@example.com` en `admin@example.com` (wachtwoorden als
+Container App-secret, niet in de repository); een Gast maak je via **Registreren**.
+
+| # | Scenario | Verwacht |
+|---|---|---|
+| 1 | `/projecten` en `/blog` openen zonder account | lijsten uit Azure SQL |
+| 2 | Een project- en een blogpostdetail openen en **verversen** (F5) | detail blijft zichtbaar (Nginx geeft `index.html`, React laadt de pagina) |
+| 3 | `http://` in plaats van `https://` | doorgestuurd naar HTTPS (slotje in de browser) |
+| 4 | Registreren met een nieuw account | "account aangemaakt met de rol Gast" |
+| 5 | Inloggen als die Gast → `/account` → **Test beveiligde route** | 403; geen beheerknoppen zichtbaar |
+| 6 | Uitloggen → **Test beveiligde route** | 401 |
+| 7 | Inloggen als Editor: project toevoegen, wijzigen, verwijderen | 201 / 204 / 204, wijziging blijft na verversen |
+| 8 | Inloggen als Admin: hetzelfde voor een blogpost | 201 / 204 / 204 |
+| 9 | DevTools → Application → Cookies | `portfolio.auth` en `portfolio.csrf` met *HttpOnly* en *Secure* |
+| 10 | DevTools → Network bij opslaan | eerst `GET /api/security/csrf`, daarna `POST` met header `X-CSRF-TOKEN` |
+
+### Checklist bewijsstukken (volgorde van de opdracht)
+
+1. **Compose:** screenshot van `docker compose ps` met `db`, `api` en `web` draaiend, en van één project vóór
+   en na `docker compose up -d --force-recreate --wait` (zelfde item, zelfde id).
+2. **Twee publicaties:** links naar twee groene runs van *Portfolio CI en CD* (tabblad Actions) met hun commits.
+   In de tweede versie staat de gewijzigde footertekst; een vóór die update online aangemaakt project bestaat nog.
+3. **Azure-controle:** het scenario-overzicht hierboven met enkele representatieve screenshots.
+4. **Architectuurschema:** het schema en de twee keuzes hierboven.
+5. **Repository:** Dockerfiles, `compose.yaml`, workflow en deze README; geen echte wachtwoorden of sleutels
+   (`.env` staat in `.gitignore`, alleen `.env.example` is gecommit).
+
 ## Lokaal ontwikkelen zonder Docker
 
 De manier uit opdracht 5 werkt nog steeds (met hot reload).
