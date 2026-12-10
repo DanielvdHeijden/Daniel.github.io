@@ -1,0 +1,158 @@
+# CI/CD voor de portfolio: controleren, images publiceren en Azure bijwerken.
+#
+#   verify  → backendtests (dotnet test) en React-productiebuild (npm run build)
+#   publish → API- en web-image bouwen en naar Azure Container Registry pushen     (alleen main)
+#   deploy  → EF Core-migraties toepassen en de twee Container Apps bijwerken     (alleen main)
+#
+# Mislukt verify, dan worden publish en deploy overgeslagen: er komt dus nooit een
+# ongeteste versie online. publish/deploy draaien pas als de repository-variabele
+# AZURE_DEPLOY op "true" staat (zie docs/AZURE_STAPPEN.md).
+name: Portfolio CI en CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # handmatig starten via het tabblad Actions
+
+permissions:
+  contents: read
+
+# Nooit twee publicaties tegelijk; een lopende deployment wordt niet afgebroken.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  API_IMAGE: portfolio-api
+  WEB_IMAGE: portfolio-web
+
+jobs:
+  verify:
+    name: Tests en build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Backendtests (xUnit)
+        run: dotnet test api/PortfolioApi.sln -c Release
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: React-productiebuild
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+  publish:
+    name: Images publiceren
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AZURE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # voor de aanmelding bij Azure zonder wachtwoord (OIDC)
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Aanmelden bij de registry
+        run: az acr login --name "${{ vars.ACR_NAME }}"
+
+      # De tag is de Git-commit: zo is elke online versie terug te leiden naar een commit.
+      - name: API-image bouwen en pushen
+        run: |
+          IMAGE="${{ vars.ACR_NAME }}.azurecr.io/$API_IMAGE:$GITHUB_SHA"
+          docker build -t "$IMAGE" api
+          docker push "$IMAGE"
+
+      - name: Web-image bouwen en pushen
+        run: |
+          IMAGE="${{ vars.ACR_NAME }}.azurecr.io/$WEB_IMAGE:$GITHUB_SHA"
+          docker build -t "$IMAGE" frontend
+          docker push "$IMAGE"
+
+  deploy:
+    name: Azure bijwerken
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      SQL_SERVER: ${{ vars.SQL_SERVER }}
+      FIREWALL_RULE: github-actions-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      # Een migratiebundle is één uitvoerbaar bestand met alle migraties uit deze commit.
+      - name: Migratiebundle maken
+        working-directory: api
+        run: |
+          dotnet tool restore
+          dotnet tool run dotnet-ef migrations bundle \
+            --project PortfolioApi/PortfolioApi.csproj \
+            --configuration Release \
+            --self-contained --target-runtime linux-x64 \
+            --output "$RUNNER_TEMP/efbundle"
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # De Azure SQL-firewall laat de runner tijdelijk toe, alleen voor de migratie.
+      - name: Runner tijdelijk toelaten tot de database
+        run: |
+          RUNNER_IP=$(curl -fsS https://api.ipify.org)
+          az sql server firewall-rule create -g "$RESOURCE_GROUP" -s "$SQL_SERVER" -n "$FIREWALL_RULE" \
+            --start-ip-address "$RUNNER_IP" --end-ip-address "$RUNNER_IP" --output none
+
+      # EF houdt in __EFMigrationsHistory bij wat al is toegepast; alleen nieuwe migraties draaien.
+      - name: Migraties toepassen
+        env:
+          DB_CONNECTION: ${{ secrets.DB_CONNECTION }}
+        run: '"$RUNNER_TEMP/efbundle" --connection "$DB_CONNECTION"'
+
+      - name: Firewallregel weer verwijderen
+        if: always()
+        run: |
+          az sql server firewall-rule delete -g "$RESOURCE_GROUP" -s "$SQL_SERVER" -n "$FIREWALL_RULE" \
+            --output none || true
+
+      # Een nieuw imageadres = een nieuwe revision; Azure start die en stopt de oude.
+      - name: Nieuwe API-versie
+        run: |
+          az containerapp update -g "$RESOURCE_GROUP" -n "${{ vars.API_APP }}" \
+            --image "${{ vars.ACR_NAME }}.azurecr.io/$API_IMAGE:$GITHUB_SHA" --output none
+
+      - name: Nieuwe web-versie
+        run: |
+          az containerapp update -g "$RESOURCE_GROUP" -n "${{ vars.WEB_APP }}" \
+            --image "${{ vars.ACR_NAME }}.azurecr.io/$WEB_IMAGE:$GITHUB_SHA" --output none
+
+      - name: Live adres tonen
+        run: |
+          URL=$(az containerapp show -g "$RESOURCE_GROUP" -n "${{ vars.WEB_APP }}" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          echo "Live: https://$URL (commit $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"

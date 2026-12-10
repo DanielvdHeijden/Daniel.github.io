@@ -22,12 +22,156 @@ Daniel.github.io/
 │       ├── hooks/         ← useApiData (ophalen + statussen), useFlashMelding
 │       ├── pages/         ← één component per route
 │       └── styles/        ← CSS van de oude site + app.css
-└── api/                   ← ASP.NET Core API + xUnit-tests (opdrachten 3 en 4, zie api/README.md)
+├── api/                   ← ASP.NET Core API + xUnit-tests (opdrachten 3 en 4, zie api/README.md)
+│   └── Dockerfile         ← API-image (+ target migrate: EF Core-migratiebundle)      ← opdracht 6
+├── frontend/Dockerfile    ← web-image: React-build + Nginx                             ← opdracht 6
+├── frontend/nginx/        ← Nginx-configuratie (SPA-fallback, /api → API)              ← opdracht 6
+├── compose.yaml           ← lokaal: web + api + db (+ migrate)                         ← opdracht 6
+├── .env.example           ← voorbeeld voor het lokale .env-bestand (zonder geheimen)    ← opdracht 6
+├── .github/workflows/ci-cd.yml  ← tests + build → images → Azure                       ← opdracht 6
+└── docs/AZURE_STAPPEN.md  ← Azure eenmalig inrichten en opnieuw publiceren             ← opdracht 6
 ```
 
 De statische site in de hoofdmap blijft de portfolio die via GitHub Pages online staat. De React-app in `frontend/` is een uitbreiding daarop: die praat met de API en draait lokaal naast de backend.
 
-## Snel starten
+## Opdracht 6: lokaal met Docker Compose en live op Azure
+
+- **Live:** `https://<web-app>.azurecontainerapps.io` *(vul in na de eerste publicatie)*
+- **Workflow:** tabblad *Actions* → **Portfolio CI en CD**
+
+### Lokaal starten met Docker Compose
+
+Nodig: **Docker Desktop** (gestart). Geen .NET, Node of SQL Server op je laptop nodig.
+
+1. Kopieer `.env.example` naar `.env` en vul de wachtwoorden in. `.env` staat in `.gitignore`.
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+2. Bouw en start alles (vanuit de hoofdmap van de repository):
+
+   ```powershell
+   docker compose up -d --build --wait
+   ```
+
+3. Open http://localhost:8080.
+
+Wat er gebeurt bij `docker compose up`:
+
+| Service | Image | Wat doet hij? |
+|---|---|---|
+| `db` | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server; data in het benoemde volume `portfolio-data`. Een healthcheck wacht tot SQL Server queries accepteert. |
+| `migrate` | `api/Dockerfile`, target `migrate` | Voert de **EF Core-migratiebundle** uit (maakt `PortfolioDb` en alle tabellen aan) en stopt. Al toegepaste migraties slaat EF over. |
+| `api` | `api/Dockerfile` | ASP.NET Core-API op poort 8080 in het Compose-netwerk. Start pas als `migrate` geslaagd is. Niet vanaf de laptop bereikbaar. |
+| `web` | `frontend/Dockerfile` | Nginx met de React-**productiebuild**; stuurt `/api/` door naar `http://api:8080`. Alleen deze poort is gepubliceerd: `127.0.0.1:8080`. |
+
+Handige commando's:
+
+```powershell
+docker compose ps
+```
+
+```powershell
+docker compose logs api
+```
+
+```powershell
+docker compose up -d --force-recreate --wait
+```
+
+```powershell
+docker compose down
+```
+
+`--force-recreate` en `down` vervangen of verwijderen de containers, maar **niet** het volume: projecten,
+blogposts en gebruikers blijven bestaan. Pas `docker compose down -v` verwijdert ook het volume (en dus alle data).
+
+**Configuratie en geheimen.** Compose leest `.env` en vult `${MSSQL_SA_PASSWORD}` en de `SEED_*`-waarden in
+`compose.yaml` in. De API krijgt ze als omgevingsvariabelen: `ConnectionStrings__PortfolioDb` (de dubbele
+underscore wordt in .NET `ConnectionStrings:PortfolioDb`) en `Seed__Editor__Email` enz. In de repository
+staan geen wachtwoorden.
+
+**Migraties.** Lokaal doet de `migrate`-service dit automatisch. Handmatig vanaf je laptop kan ook
+(de database is bereikbaar op `localhost,14333`), vanuit `api/`:
+
+```powershell
+dotnet tool restore
+dotnet tool run dotnet-ef database update --project PortfolioApi --connection "Server=localhost,14333;Database=PortfolioDb;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True"
+```
+
+**Testrollen.** De `DbSeeder` maakt bij het starten de rollen Gast, Editor en Admin aan, en een Editor- en
+Admin-gebruiker als `SEED_EDITOR_*` en `SEED_ADMIN_*` in `.env` zijn ingevuld. Een Gast maak je via
+**Registreren**.
+
+### Publiceren op Azure
+
+Eenmalig inrichten en de GitHub-instellingen staan stap voor stap in
+[`docs/AZURE_STAPPEN.md`](docs/AZURE_STAPPEN.md). Daarna geldt: **opnieuw publiceren = pushen naar `main`**
+(of *Actions → Portfolio CI en CD → Run workflow*). De workflow `.github/workflows/ci-cd.yml` heeft drie jobs:
+
+| Job | Wat | Wanneer |
+|---|---|---|
+| `verify` | `dotnet test api/PortfolioApi.sln` en `npm ci` + `npm run build` | bij elke push en pull request |
+| `publish` | `portfolio-api:<commit-sha>` en `portfolio-web:<commit-sha>` bouwen en naar Azure Container Registry pushen | na een geslaagde `verify`, alleen op `main` en als `AZURE_DEPLOY` = `true` |
+| `deploy` | EF Core-migratiebundle op Azure SQL uitvoeren, daarna `az containerapp update --image` voor API en web | na `publish` |
+
+Een mislukte test of build stopt `verify`, en dan worden `publish` en `deploy` overgeslagen: er komt nooit een
+ongeteste versie online. Het testproject zit niet in de API-image (`api/.dockerignore`).
+
+### Architectuur
+
+```mermaid
+flowchart LR
+    subgraph Lokaal["Lokaal: Docker Compose-netwerk"]
+        LB["Browser<br/>localhost:8080"] --> LW["web (container)<br/>Nginx + React-build"]
+        LW -- "/api/ → http://api:8080" --> LA["api (container)<br/>ASP.NET Core"]
+        LM["migrate (container, eenmalig)<br/>EF-migratiebundle"] --> LD
+        LA -- "db,1433" --> LD["db (container)<br/>SQL Server"]
+        LD --- LV[("volume<br/>portfolio-data")]
+    end
+    subgraph Azure
+        AB["Browser"] -- "HTTPS" --> AW["portfolio-web (Container App)<br/>publieke ingress"]
+        AW -- "/api/ → http://portfolio-api<br/>interne ingress" --> AA["portfolio-api (Container App)"]
+        AA -- "TLS" --> AS[("Azure SQL Database<br/>PortfolioDb")]
+        ACR[("Azure Container Registry")] -. "image pull" .-> AW
+        ACR -. "image pull" .-> AA
+    end
+    GH["GitHub Actions"] -- "push images" --> ACR
+    GH -- "migraties + update" --> AA
+```
+
+**Twee keuzes onderbouwd**
+
+1. **De frontend bereikt de API via Nginx op hetzelfde adres (`/api/`).** De web-container is de enige met een
+   publieke ingress; Nginx stuurt `/api/` door naar de API-app, die alleen intern bereikbaar is. Voor de browser
+   zijn website en API daardoor één origin: de cookie gaat vanzelf mee, er is geen CORS nodig, `SameSite=Lax`
+   kan blijven en de API is niet rechtstreeks vanaf internet aan te roepen. Dezelfde opzet werkt lokaal
+   (`http://api:8080`) en in Azure (`http://portfolio-api`); alleen de omgevingsvariabele `API_URL` verschilt.
+2. **De gegevens staan buiten de applicatiecontainers.** Lokaal in het benoemde volume `portfolio-data`, in
+   Azure in de beheerde dienst Azure SQL Database (past bij de bestaande EF Core-provider SqlServer). Containers
+   zijn daardoor vervangbaar: een nieuwe versie start een nieuwe container, de data blijft. Ook de
+   Data Protection-sleutels van de login-cookie staan in de database, zodat gebruikers na een publicatie
+   ingelogd blijven.
+
+### Beveiliging na publicatie
+
+- **HTTPS.** Azure Container Apps levert HTTPS met certificaat op de publieke ingress en stuurt HTTP door naar HTTPS.
+  Daarachter gaat het verkeer intern over HTTP; `ReverseProxy__TlsTerminatedByIngress=true` vertelt de API dat de
+  browser wél HTTPS gebruikt.
+- **Cookies.** `portfolio.auth` is `HttpOnly`, `SameSite=Lax` en `Secure` (`SecurePolicy.Always`; browsers staan
+  dat ook toe op `http://localhost`). De antiforgery-cookie `portfolio.csrf` is `HttpOnly`, `SameSite=Strict` en
+  `Secure` zodra het request via HTTPS binnenkomt.
+- **CSRF.** Bij elke POST/PUT/DELETE van een ingelogde gebruiker eist `Auth/CsrfBescherming.cs` een geldig
+  antiforgery-token in de header `X-CSRF-TOKEN` (anders **400**). React haalt dat token vlak voor iedere
+  schrijfactie op bij `GET /api/security/csrf` (`frontend/src/api/client.js`). Het token vervangt de login- en
+  rolcontrole niet: zonder login blijft het **401**, als Gast **403**.
+- **Geheimen.** Lokaal in `.env` (niet in Git), in Azure als Container App-secrets (`secretref:`) en als GitHub-secret
+  `DB_CONNECTION`. GitHub meldt zich bij Azure aan met OIDC (managed identity), dus zonder opgeslagen wachtwoord.
+
+## Lokaal ontwikkelen zonder Docker
+
+De manier uit opdracht 5 werkt nog steeds (met hot reload).
 
 Nodig: **.NET 10 SDK**, **SQL Server LocalDB** (komt mee met Visual Studio), **Node.js 22.12+** met npm.
 
@@ -116,7 +260,7 @@ In DevTools (Network) zie je dit als `GET /api/projects/6` met status 200 en het
 
 1. Een Editor vult in `ProjectNieuwPage` het `ProjectForm` in. De velden zijn gekoppeld aan state (`value` + `onChange`).
 2. `onSubmit` controleert eerst zelf de verplichte velden. Bij fouten verschijnt een melding per veld en gaat de focus naar het eerste foute veld.
-3. Daarna `createProject(waarden)` → `POST /api/projects` met JSON-body. De browser stuurt de cookie `portfolio.auth` mee.
+3. Daarna `createProject(waarden)`. `apiFetch` haalt eerst een CSRF-token op (`GET /api/security/csrf`) en stuurt dan `POST /api/projects` met JSON-body en de header `X-CSRF-TOKEN`. De browser stuurt de cookies `portfolio.auth` en `portfolio.csrf` mee. Na het inloggen controleert `CsrfBescherming` het token; ontbreekt het → **400**.
 4. **Identity herkent de gebruiker** in `app.UseAuthentication()` (`Program.cs`): de cookie-handler ontsleutelt de cookie en controleert de security stamp. Geen of ongeldige cookie → **401**.
 5. **De API controleert de rol** in `app.UseAuthorization()` met `[Authorize(Policy = Policies.Schrijven)]` op `ProjectsController.Create`; de policy staat in `Program.cs` (`RequireRole(Editor, Admin)`). Een Gast → **403**.
 6. `[ApiController]` valideert de body met de attributen in `ProjectCreateDto` → bij fouten **400** met per veld de melding. React zet die fouten bij het juiste veld (zo controleert de API de GitHub-URL).
@@ -143,7 +287,7 @@ In DevTools (Network) zie je dit als `GET /api/projects/6` met status 200 en het
 
 ### API (backend)
 
-Zie de tabellen in [`api/README.md`](api/README.md). De frontend gebruikt `GET/POST/PUT/DELETE /api/projects`, `GET/POST/PUT/DELETE /api/blogposts`, `POST /api/auth/register`, `POST /api/auth/login?useCookies=true`, `POST /api/auth/logout` en `GET /api/auth/me`. De routes voor de huidige gebruiker en voor uitloggen bestonden al sinds opdracht 4; de API hoefde voor deze opdracht niet te veranderen.
+Zie de tabellen in [`api/README.md`](api/README.md). De frontend gebruikt `GET/POST/PUT/DELETE /api/projects`, `GET/POST/PUT/DELETE /api/blogposts`, `POST /api/auth/register`, `POST /api/auth/login?useCookies=true`, `POST /api/auth/logout` en `GET /api/auth/me`. De routes voor de huidige gebruiker en voor uitloggen bestonden al sinds opdracht 4. Sinds opdracht 6 haalt de frontend vóór elke schrijfactie een CSRF-token op bij `GET /api/security/csrf`.
 
 ## Schermtoestanden en foutmeldingen
 
@@ -170,16 +314,10 @@ Op `/account` staat de knop **Test beveiligde route**. Die stuurt een leeg proje
 - Statusmeldingen gebruiken `role="status"`, foutmeldingen `role="alert"`.
 - Alles werkt met het toetsenbord: zichtbare focus, een "Naar de inhoud"-link en een bevestigingsvenster dat met Escape sluit.
 
-## Cookie- en CSRF-instellingen voor een latere deployment
+## Cookie- en CSRF-instellingen
 
-Lokaal is alles veilig genoeg, omdat de Vite-proxy frontend en API op dezelfde origin zet. Bij een deployment vragen deze punten aandacht:
-
-- **Zelfde site houden als het kan.** Serveer de React-build (`npm run build` → `frontend/dist`) vanaf hetzelfde domein als de API (bijv. via `UseStaticFiles` + `MapFallbackToFile("index.html")`, of een reverse proxy die `/api` doorstuurt). Dan kunnen `SameSite=Lax` en een strikte CORS-instelling blijven.
-- **`Secure` aanzetten.** Nu staat `Cookie.SecurePolicy = SameAsRequest`, omdat lokaal over http wordt gewerkt. In productie moet dit `Always` worden (alleen HTTPS), samen met HTTPS-redirect en HSTS.
-- **Frontend en API op verschillende domeinen** (bijv. GitHub Pages + een aparte API-host) heeft `SameSite=None; Secure` nodig. Dan stuurt de browser de cookie ook mee bij verzoeken die een andere site start, en is de app wel kwetsbaar voor **CSRF**. Voeg dan antiforgery-tokens toe (`AddAntiforgery` + een header zoals `X-XSRF-TOKEN` die React meestuurt bij POST/PUT/DELETE) of controleer de `Origin`-header.
-- **CORS.** `Cors:AllowedOrigins` alleen vullen met het echte productiedomein. Nooit `AllowAnyOrigin` samen met `AllowCredentials`.
-- **Geen geheimen in de frontend.** Alles in `frontend/` komt leesbaar in de browser terecht. Connectionstrings en seedwachtwoorden horen in user-secrets of in de omgevingsvariabelen van de server.
-- **Cookie-levensduur.** De standaard is 14 dagen met sliding expiration. Overweeg dit korter te maken. `SecurityStampValidator` staat op `TimeSpan.Zero`, zodat een rolwijziging direct geldt (maar dat kost iedere request een databasevraag).
+Zie **Beveiliging na publicatie** bij opdracht 6 hierboven: `Secure` staat nu altijd aan en de API controleert
+een antiforgery-token bij schrijvende verzoeken.
 
 ## Uitvoer van `npm run build`
 
@@ -207,7 +345,7 @@ Vanuit `api/` (de bestaande backendtests slagen nog steeds):
 Test run for ...\PortfolioApi.Tests\bin\Debug\net10.0\PortfolioApi.Tests.dll (.NETCoreApp,Version=v10.0)
 A total of 1 test files matched the specified pattern.
 
-Passed!  - Failed:     0, Passed:    75, Skipped:     0, Total:    75, Duration: 4 s - PortfolioApi.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    81, Skipped:     0, Total:    81, Duration: 4 s - PortfolioApi.Tests.dll (net10.0)
 ```
 
 ## Scenario-overzicht voor de bewijsstukken

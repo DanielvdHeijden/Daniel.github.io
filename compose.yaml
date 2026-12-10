@@ -1,0 +1,75 @@
+# Lokale opstelling: frontend (web), API (api) en database (db), plus een eenmalige
+# migratiestap (migrate). Starten: docker compose up -d --build   (zie README.md)
+# Geheimen komen uit het lokale .env-bestand (kopie van .env.example, staat niet in Git).
+name: portfolio
+
+services:
+  # SQL Server: een bestaande image. De databasebestanden staan in het benoemde volume
+  # portfolio-data, dus ze blijven bewaard als de container wordt vervangen.
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Zet MSSQL_SA_PASSWORD in .env (zie .env.example)}
+    volumes:
+      - portfolio-data:/var/opt/mssql
+    ports:
+      # Alleen vanaf je eigen laptop bereikbaar (voor bijv. SSMS of dotnet ef): localhost,14333
+      - "127.0.0.1:14333:1433"
+    healthcheck:
+      # Gezond = SQL Server accepteert een inlog en voert een query uit.
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # Past de EF Core-migraties toe (maakt de database en tabellen aan) en stopt dan.
+  migrate:
+    build:
+      context: ./api
+      target: migrate
+    environment:
+      ConnectionStrings__PortfolioDb: Server=db,1433;Database=PortfolioDb;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ASP.NET Core-API. Niet gepubliceerd naar de laptop: alleen web praat met de API.
+  api:
+    build:
+      context: ./api
+    environment:
+      # db is de servicenaam in het Compose-netwerk; 1433 de poort binnen dat netwerk.
+      ConnectionStrings__PortfolioDb: Server=db,1433;Database=PortfolioDb;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+      # Testgebruikers voor de rollen Editor en Admin (leeg = niet aanmaken).
+      Seed__Editor__Email: ${SEED_EDITOR_EMAIL:-}
+      Seed__Editor__Password: ${SEED_EDITOR_PASSWORD:-}
+      Seed__Admin__Email: ${SEED_ADMIN_EMAIL:-}
+      Seed__Admin__Password: ${SEED_ADMIN_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # Gezond = Kestrel luistert op 8080 (dat gebeurt pas na het seeden van de rollen).
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Nginx met de React-productiebuild; stuurt /api/ door naar de API.
+  web:
+    build:
+      context: ./frontend
+    environment:
+      API_URL: http://api:8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  portfolio-data:

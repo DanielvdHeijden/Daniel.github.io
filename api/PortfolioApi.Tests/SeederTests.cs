@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PortfolioApi.Auth;
@@ -59,7 +60,7 @@ public class SeederTests
         using var metSeed = factory.WithWebHostBuilder(b => b
             .UseSetting($"{sectie}:Email", email)
             .UseSetting($"{sectie}:Password", wachtwoord));
-        var client = metSeed.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        var client = metSeed.CreateDefaultClient(new Uri("https://localhost"), new CsrfTokenHandler(), new CookieContainerHandler());
 
         // Act
         var login = await PortfolioApiFactory.LoginAsync(client, email, wachtwoord);

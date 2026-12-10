@@ -21,7 +21,8 @@ Backend voor mijn portfoliosite: CRUD voor **projecten** en **blogposts**, bevei
   - `Migrations/` – EF Core-migraties (`InitialCreate`, `AddIdentity`)
   - `Models/` – entiteiten (`Project`, `Blogpost`)
   - `Dtos/` – invoer- en uitvoer-DTO's
-- **Database:** SQL Server LocalDB, aangemaakt met EF Core-**migraties**
+- **Database:** SQL Server (lokaal LocalDB of de Docker-container `db`, online Azure SQL Database), aangemaakt met EF Core-**migraties**
+- **Docker:** `Dockerfile` in deze map (zie de hoofd-README en `docs/AZURE_STAPPEN.md` voor Compose en Azure)
 - **Authenticatie:** ASP.NET Core Identity met EF Core. Registreren en inloggen gaan via de standaardroutes van het framework (`MapIdentityApi`), inloggen met een HttpOnly-cookie (`portfolio.auth`)
 - **Autorisatie:** rollen `Gast`, `Editor`, `Admin`; policy `Schrijven` = Editor **of** Admin
 - **Tests:** xUnit-project `PortfolioApi.Tests` in dezelfde solution (`PortfolioApi.sln`)
@@ -65,6 +66,7 @@ Dit voert beide migraties uit:
 
 - `InitialCreate` – tabellen `Projects` en `Blogposts`
 - `AddIdentity` – de Identity-tabellen (`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, …)
+- `AddDataProtectionKeys` – tabel `DataProtectionKeys` met de sleutels die de login-cookie beschermen (opdracht 6)
 
 De rollen zelf staan niet in een migratie: die maakt de seeder aan zodra de API start (zie hieronder).
 
@@ -155,6 +157,15 @@ Bij een rolwijziging wordt de *security stamp* van de gebruiker vernieuwd. De AP
 | POST | `/api/auth/logout` | Ingelogd | 204 | `Logout_NaLogin_Geeft204EnDaarnaGeenToegangMeer` |
 | GET | `/api/auth/me` | Ingelogd | 200, 401 | `Me_ZonderAanmelding_Geeft401`, `RegisterEnLogin_ViaHttp_GeeftToegangTotMeAlsGast` |
 | POST | `/api/admin/editors` | Admin | 200, 401, 403, 404 | `MaakEditor_AlsAdmin_Geeft200EnGastWordtEditor`, `MaakEditor_ZonderAanmelding_Geeft401`, `MaakEditor_ZonderAdminRol_Geeft403` (Gast + Editor), `MaakEditor_OnbekendeGebruiker_Geeft404`, `RolWijziging_OudeCookieWordtOngeldig_NaOpnieuwInloggenWelSchrijfrechten` |
+
+### CSRF-bescherming – testklasse `CsrfTests`
+
+Iedere POST/PUT/DELETE van een **ingelogde** gebruiker moet een antiforgery-token in de header `X-CSRF-TOKEN` meesturen (`Auth/CsrfBescherming.cs`). De testclient (`Infrastructure/CsrfTokenHandler.cs`) doet dat net als de React-app automatisch.
+
+| Methode | Route | Toegang | Verwachte resultaten | Tests |
+|---|---|---|---|---|
+| GET | `/api/security/csrf` | Publiek | 200 + token + HttpOnly-cookie `portfolio.csrf` | `CsrfRoute_GeeftTokenEnHttpOnlyCookie` |
+| POST/PUT/DELETE | alle schrijvende routes | Ingelogd | 400 zonder of met ongeldig token | `Schrijven_IngelogdZonderToken_Geeft400EnSlaatNietsOp`, `Schrijven_IngelogdMetOngeldigToken_Geeft400EnSlaatNietsOp`, `Schrijven_IngelogdMetGeldigToken_Geeft201`, `Logout_ZonderToken_Geeft400EnBlijftIngelogd`, `Lezen_ZonderToken_Geeft200` |
 
 **Seeder** (`SeederTests`): `Opstarten_MaaktDeDrieRollenAan`, `SeederTweeKeerDraaien_MaaktGeenDubbeleRollenOfGebruikers`, `SeedGebruikerUitConfiguratie_KrijgtRolEnMagSchrijven` (Editor + Admin), `ZonderSeedInstellingen_WordtGeenGebruikerAangemaakt`.
 

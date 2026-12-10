@@ -109,7 +109,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
     }
 
     [Fact]
-    public async Task Login_MetCookies_Geeft200EnHttpOnlyAuthCookie()
+    public async Task Login_MetCookies_Geeft200EnHttpOnlySecureAuthCookie()
     {
         // Arrange: client zonder cookie-opslag, zodat we de Set-Cookie header zelf kunnen bekijken
         var (email, wachtwoord) = await _factory.MaakGebruikerAsync(Roles.Gast);
@@ -122,6 +122,7 @@ public class AuthTests : IClassFixture<PortfolioApiFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("portfolio.auth="));
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

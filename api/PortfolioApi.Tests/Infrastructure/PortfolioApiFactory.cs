@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -44,8 +45,13 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>
         });
     }
 
-    // Bewaart cookies zoals een browser.
-    public HttpClient MaakClient() => CreateClient(new WebApplicationFactoryClientOptions
+    // Bewaart cookies zoals een browser en stuurt bij schrijvende requests een CSRF-token mee,
+    // net als de React-app. Geen redirect-handler: redirects worden dus niet gevolgd.
+    public HttpClient MaakClient() =>
+        CreateDefaultClient(new Uri("https://localhost"), new CsrfTokenHandler(), new CookieContainerHandler());
+
+    // Bewaart cookies, maar stuurt géén CSRF-token mee (om de CSRF-controle te testen).
+    public HttpClient MaakClientZonderCsrfToken() => CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost"),
         AllowAutoRedirect = false,

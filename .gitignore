@@ -1,0 +1,4 @@
+# Lokale geheimen (Docker Compose). Alleen .env.example hoort in Git.
+.env
+.env.*
+!.env.example
