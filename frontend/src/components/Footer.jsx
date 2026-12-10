@@ -17,7 +17,7 @@ export default function Footer() {
         </Link>
 
         <div className="portfolio-footer__bottom">
-          <p>© 2026 Daniel van der Heijden</p>
+          <p>© 2026 Daniel van der Heijden · Gehost op Azure met Docker en GitHub Actions</p>
           <a href="https://github.com/DanielvdHeijden" target="_blank" rel="noopener noreferrer">
             GitHub <span aria-hidden="true">↗</span>
           </a>

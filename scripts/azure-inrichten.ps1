@@ -27,6 +27,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# Tekst die we naar gh pipen zonder BOM versturen (Windows PowerShell 5.1 zet er anders een
+# onzichtbaar teken voor, waardoor de connectionstring ongeldig wordt).
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
 
 # --- Hulpfuncties -----------------------------------------------------------------------------------
 
