@@ -36,7 +36,7 @@ De statische site in de hoofdmap blijft de portfolio die via GitHub Pages online
 
 ## Opdracht 6: lokaal met Docker Compose en live op Azure
 
-- **Live:** `https://<web-app>.azurecontainerapps.io` *(vul in na de eerste publicatie)*
+- **Live:** https://portfolio-web.delightfultree-f9ef08ca.francecentral.azurecontainerapps.io
 - **Workflow:** tabblad *Actions* → **Portfolio CI en CD**
 
 ### Lokaal starten met Docker Compose
@@ -131,8 +131,8 @@ flowchart LR
         LD --- LV[("volume<br/>portfolio-data")]
     end
     subgraph Azure
-        AB["Browser"] -- "HTTPS" --> AW["portfolio-web (Container App)<br/>publieke ingress"]
-        AW -- "/api/ → http://portfolio-api<br/>interne ingress" --> AA["portfolio-api (Container App)"]
+        AB["Browser"] -- "HTTPS" --> AW["portfolio-web (Container App)<br/>Nginx + React-build"]
+        AW -- "/api/ → https://portfolio-api.&lt;domein&gt;" --> AA["portfolio-api (Container App)"]
         AA -- "TLS" --> AS[("Azure SQL Database<br/>PortfolioDb")]
         ACR[("Azure Container Registry")] -. "image pull" .-> AW
         ACR -. "image pull" .-> AA
@@ -143,11 +143,14 @@ flowchart LR
 
 **Twee keuzes onderbouwd**
 
-1. **De frontend bereikt de API via Nginx op hetzelfde adres (`/api/`).** De web-container is de enige met een
-   publieke ingress; Nginx stuurt `/api/` door naar de API-app, die alleen intern bereikbaar is. Voor de browser
-   zijn website en API daardoor één origin: de cookie gaat vanzelf mee, er is geen CORS nodig, `SameSite=Lax`
-   kan blijven en de API is niet rechtstreeks vanaf internet aan te roepen. Dezelfde opzet werkt lokaal
-   (`http://api:8080`) en in Azure (`http://portfolio-api`); alleen de omgevingsvariabele `API_URL` verschilt.
+1. **De frontend bereikt de API via Nginx op hetzelfde adres (`/api/`).** De browser praat alleen met de
+   web-container; Nginx stuurt `/api/` door naar de API. Voor de browser zijn website en API daardoor één
+   origin: de cookie gaat vanzelf mee, er is geen CORS nodig en `SameSite=Lax` kan blijven. Dezelfde opzet
+   werkt lokaal (`http://api:8080`) en in Azure; alleen de omgevingsvariabele `API_URL` verschilt.
+   Azure for Students maakt een *express*-environment zonder intern netwerk tussen apps. Daarom heeft de API
+   in Azure een eigen HTTPS-adres dat Nginx aanroept (`https://portfolio-api.<domein>`). Dat is een bewuste
+   afweging: de API is daardoor ook direct bereikbaar, maar controleert zelf altijd login, rollen en het
+   CSRF-token, en de database blijft afgeschermd. Lokaal is de API niet gepubliceerd.
 2. **De gegevens staan buiten de applicatiecontainers.** Lokaal in het benoemde volume `portfolio-data`, in
    Azure in de beheerde dienst Azure SQL Database (past bij de bestaande EF Core-provider SqlServer). Containers
    zijn daardoor vervangbaar: een nieuwe versie start een nieuwe container, de data blijft. Ook de

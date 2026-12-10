@@ -13,7 +13,7 @@
   Je kunt het script veilig opnieuw draaien: wat al bestaat, wordt overgeslagen of bijgewerkt.
 #>
 param(
-    [string]$Location = "swedencentral",
+    [string]$Location = "francecentral",
     [string]$ResourceGroup = "rg-portfolio",
     [string]$Repo = "DanielvdHeijden/Daniel.github.io",
     [string]$ApiApp = "portfolio-api",
@@ -39,6 +39,9 @@ $AzPython = @(
 if (-not $AzPython) { throw "Azure CLI niet gevonden. Installeer met: winget install Microsoft.AzureCLI" }
 
 function Invoke-Az {
+    # Windows PowerShell 5.1 maakt van stderr-tekst van een programma anders een fatale fout;
+    # we kijken zelf naar de exitcode.
+    $ErrorActionPreference = "Continue"
     # Alleen de eerste woorden in de foutmelding, zodat er nooit een geheim in de uitvoer komt.
     $omschrijving = ($args | Select-Object -First 3) -join " "
     $uitvoer = & $AzPython -IBm azure.cli @args
@@ -48,6 +51,7 @@ function Invoke-Az {
 
 function Test-Az {
     # $true als het az-commando slaagt (bijv. 'show' van iets dat al bestaat).
+    $ErrorActionPreference = "Continue"
     & $AzPython -IBm azure.cli @args --only-show-errors *> $null
     return ($LASTEXITCODE -eq 0)
 }
@@ -95,7 +99,11 @@ $DbConnection = "Server=tcp:$SqlServer.database.windows.net,1433;Database=$Datab
 # --- 1. Resource group en providers -----------------------------------------------------------------
 
 Stap "Resource group $ResourceGroup"
-Invoke-Az group create -n $ResourceGroup -l $Location --only-show-errors -o none
+# Bestaat de groep al (ook in een andere regio), dan gebruiken we die: de regio van een
+# resource group is alleen metadata; de resources zelf krijgen -l $Location.
+if (-not (Test-Az group show -n $ResourceGroup)) {
+    Invoke-Az group create -n $ResourceGroup -l $Location --only-show-errors -o none
+}
 
 Stap "Resourceproviders registreren (kan een paar minuten duren)"
 foreach ($p in "Microsoft.App", "Microsoft.OperationalInsights", "Microsoft.ContainerRegistry", "Microsoft.Sql", "Microsoft.ManagedIdentity") {
@@ -109,6 +117,13 @@ Stap "Container Registry $Acr"
 if (-not (Test-Az acr show -n $Acr -g $ResourceGroup)) {
     Invoke-Az acr create -g $ResourceGroup -n $Acr --sku Basic -l $Location --only-show-errors -o none
 }
+# Container Apps halen de images op met de admin-gegevens van de registry. Azure for Students
+# maakt altijd een 'express'-environment; daar werkt een managed identity voor de registry niet,
+# en de registry-gegevens moeten al bij het aanmaken van een app worden meegegeven.
+# Het wachtwoord gaat rechtstreeks als secret naar de Container Apps en wordt niet getoond.
+Invoke-Az acr update -n $Acr -g $ResourceGroup --admin-enabled true --only-show-errors -o none
+$AcrUser = Invoke-Az acr credential show -n $Acr -g $ResourceGroup --query username -o tsv
+$AcrPassword = Invoke-Az acr credential show -n $Acr -g $ResourceGroup --query "passwords[0].value" -o tsv
 
 # --- 3. Azure SQL -----------------------------------------------------------------------------------
 
@@ -151,29 +166,30 @@ $apiEnv = @(
     "Seed__Editor__Password=secretref:seed-editor-password"
 )
 
-Stap "API-app $ApiApp (interne ingress)"
+# De API krijgt een eigen publiek HTTPS-adres: express-environments hebben geen intern netwerk
+# tussen apps. De API controleert zelf login, rollen en CSRF-token.
+Stap "API-app $ApiApp (HTTPS-ingress)"
 if (Test-Az containerapp show -g $ResourceGroup -n $ApiApp) {
     Invoke-Az containerapp secret set -g $ResourceGroup -n $ApiApp --secrets @apiSecrets --only-show-errors -o none
     Invoke-Az containerapp update -g $ResourceGroup -n $ApiApp --set-env-vars @apiEnv --only-show-errors -o none
 } else {
     Invoke-Az containerapp create -g $ResourceGroup -n $ApiApp --environment $Environment `
         --image mcr.microsoft.com/k8se/quickstart:latest `
-        --ingress internal --target-port 8080 `
-        --registry-server "$Acr.azurecr.io" --registry-identity system `
+        --ingress external --target-port 8080 `
+        --registry-server "$Acr.azurecr.io" --registry-username $AcrUser --registry-password $AcrPassword `
         --min-replicas 0 --max-replicas 1 `
         --secrets @apiSecrets --env-vars @apiEnv --only-show-errors -o none
 }
-# Nginx in de web-app praat intern via http://portfolio-api met de API.
-Invoke-Az containerapp ingress update -g $ResourceGroup -n $ApiApp --allow-insecure true --only-show-errors -o none
+$ApiFqdn = Invoke-Az containerapp show -g $ResourceGroup -n $ApiApp --query properties.configuration.ingress.fqdn -o tsv
 
 Stap "Web-app $WebApp (publieke HTTPS-ingress)"
 if (-not (Test-Az containerapp show -g $ResourceGroup -n $WebApp)) {
     Invoke-Az containerapp create -g $ResourceGroup -n $WebApp --environment $Environment `
         --image mcr.microsoft.com/k8se/quickstart:latest `
         --ingress external --target-port 8080 `
-        --registry-server "$Acr.azurecr.io" --registry-identity system `
+        --registry-server "$Acr.azurecr.io" --registry-username $AcrUser --registry-password $AcrPassword `
         --min-replicas 0 --max-replicas 1 `
-        --env-vars "API_URL=http://$ApiApp" --only-show-errors -o none
+        --env-vars "API_URL=https://$ApiFqdn" --only-show-errors -o none
 }
 $WebFqdn = Invoke-Az containerapp show -g $ResourceGroup -n $WebApp --query properties.configuration.ingress.fqdn -o tsv
 

@@ -10,9 +10,9 @@ flowchart LR
     GA -- "migratiebundle<br/>(tijdelijke firewallregel)" --> SQL
     GA -- "az containerapp update --image" --> CAE
     subgraph CAE["Container Apps-environment"]
-        WEB["portfolio-web<br/>Nginx + React-build<br/>publieke HTTPS-ingress"] -- "/api/ via http://portfolio-api<br/>(interne ingress)" --> API["portfolio-api<br/>ASP.NET Core"]
+        WEB["portfolio-web<br/>Nginx + React-build<br/>HTTPS-ingress"] -- "/api/ via https://portfolio-api.&lt;domein&gt;" --> API["portfolio-api<br/>ASP.NET Core<br/>HTTPS-ingress"]
     end
-    ACR -. "image pull<br/>(managed identity)" .-> WEB
+    ACR -. "image pull<br/>(registry-gegevens als secret)" .-> WEB
     ACR -. "image pull" .-> API
     API -- "TLS, poort 1433" --> SQL[("Azure SQL Database<br/>PortfolioDb (free offer)")]
     Browser["Browser"] -- "HTTPS" --> WEB
@@ -32,12 +32,20 @@ Controleer je tegoed in het Azure-portaal (*Cost Management*). Na de beoordeling
 
 ## 1. Variabelen (Azure Cloud Shell, Bash)
 
+> **Sneller:** `scripts/azure-inrichten.ps1` doet stap 2 t/m 7 in één keer vanaf je eigen laptop
+> (na `az login` en `gh auth login`). Hieronder staan dezelfde stappen met de hand.
+
+> **Let op, Azure for Students:** het abonnement staat alleen bepaalde regio's toe en maakt altijd een
+> *express*-environment voor Container Apps. Daarin werken geen managed identity voor de registry,
+> geen `allowInsecure` en geen intern netwerk tussen apps. Daarom: registry-gegevens meegeven bij het
+> **aanmaken** van een app, en de API een eigen HTTPS-adres geven dat Nginx aanroept.
+
 Open [Azure Cloud Shell](https://shell.azure.com) (Bash) met het studentenabonnement. Kies zelf unieke
 namen voor de registry en de SQL-server (alleen kleine letters en cijfers voor de registry).
 
 ```bash
 RG=rg-portfolio
-LOC=swedencentral            # bij "RequestDisallowedByPolicy": probeer westeurope of northeurope
+LOC=francecentral           # Azure for Students staat alleen bepaalde regio's toe: az policy assignment list
 ACR=acrportfoliodvdh         # wereldwijd uniek, alleen a-z en 0-9
 SQL_SERVER=sql-portfolio-dvdh   # wereldwijd uniek
 SQL_DB=PortfolioDb
@@ -71,6 +79,12 @@ az extension add --name containerapp --upgrade
 
 ```bash
 az acr create -g "$RG" -n "$ACR" --sku Basic
+
+# De Container Apps halen images op met de admin-gegevens van de registry. Een managed identity
+# hiervoor wordt in de 'express'-environment van Azure for Students niet ondersteund.
+az acr update -n "$ACR" --admin-enabled true
+ACR_USER=$(az acr credential show -n "$ACR" --query username -o tsv)
+ACR_PASSWORD=$(az acr credential show -n "$ACR" --query "passwords[0].value" -o tsv)
 ```
 
 ## 4. Azure SQL Database (beheerde database bij de SqlServer-provider)
@@ -102,11 +116,12 @@ Beide apps starten eerst met een voorbeeldimage. De eerste workflowrun vervangt 
 ```bash
 az containerapp env create -g "$RG" -n "$CAE" -l "$LOC"
 
-# API: alleen bereikbaar binnen de environment (interne ingress).
+# API: eigen HTTPS-adres (express kent geen intern netwerk tussen apps).
+# De registry-gegevens moeten bij het aanmaken mee: achteraf toevoegen werkt in express niet.
 az containerapp create -g "$RG" -n "$API_APP" --environment "$CAE" \
   --image mcr.microsoft.com/k8se/quickstart:latest \
-  --ingress internal --target-port 8080 \
-  --registry-server "$ACR.azurecr.io" --registry-identity system \
+  --ingress external --target-port 8080 \
+  --registry-server "$ACR.azurecr.io" --registry-username "$ACR_USER" --registry-password "$ACR_PASSWORD" \
   --min-replicas 0 --max-replicas 1 \
   --secrets "db-connection=$DB_CONNECTION" \
             "seed-admin-password=$SEED_ADMIN_PASSWORD" \
@@ -118,16 +133,15 @@ az containerapp create -g "$RG" -n "$API_APP" --environment "$CAE" \
              "Seed__Editor__Email=$SEED_EDITOR_EMAIL" \
              "Seed__Editor__Password=secretref:seed-editor-password"
 
-# Nginx praat intern via http://portfolio-api met de API; de browser alleen via HTTPS met de web-app.
-az containerapp ingress update -g "$RG" -n "$API_APP" --allow-insecure true
+API_FQDN=$(az containerapp show -g "$RG" -n "$API_APP" --query properties.configuration.ingress.fqdn -o tsv)
 
 # Web: publieke HTTPS-ingress (HTTP wordt automatisch naar HTTPS doorgestuurd).
 az containerapp create -g "$RG" -n "$WEB_APP" --environment "$CAE" \
   --image mcr.microsoft.com/k8se/quickstart:latest \
   --ingress external --target-port 8080 \
-  --registry-server "$ACR.azurecr.io" --registry-identity system \
+  --registry-server "$ACR.azurecr.io" --registry-username "$ACR_USER" --registry-password "$ACR_PASSWORD" \
   --min-replicas 0 --max-replicas 1 \
-  --env-vars "API_URL=http://$API_APP"
+  --env-vars "API_URL=https://$API_FQDN"
 
 az containerapp show -g "$RG" -n "$WEB_APP" --query properties.configuration.ingress.fqdn -o tsv
 ```
