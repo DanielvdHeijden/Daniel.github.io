@@ -34,6 +34,20 @@ export default function ContactPage() {
       <div className="container">
         <p className="contact-page__eyebrow">Contact</p>
         <div className="contact-page__grid">
+          <div className="contact-page__content">
+            <h1 id="contact-title">
+              Een goed idee
+              <br />
+              begint met
+              <br />
+              een gesprek.
+            </h1>
+            <p className="contact-page__intro">
+              Een vraag over mijn werk, een interessant project of gewoon even kennismaken? Laat gerust een bericht
+              achter.
+            </p>
+          </div>
+
           <div className="contact-card">
             <p className="contact-card__eyebrow">Laten we kennismaken</p>
             <h2>Jouw bericht.</h2>
@@ -67,24 +81,10 @@ export default function ContactPage() {
                 fout={fouten.bericht}
               />
               <button className="btn-primary" type="submit">
-                Controleer bericht <span aria-hidden="true">↗</span>
+                Controleer bericht
               </button>
               {status && <Melding type={status.type}>{status.tekst}</Melding>}
             </form>
-          </div>
-
-          <div className="contact-page__content">
-            <h1 id="contact-title">
-              Een goed idee
-              <br />
-              begint met
-              <br />
-              een gesprek.
-            </h1>
-            <p className="contact-page__intro">
-              Een vraag over mijn werk, een interessant project of gewoon even kennismaken? Laat gerust een bericht
-              achter.
-            </p>
           </div>
         </div>
       </div>

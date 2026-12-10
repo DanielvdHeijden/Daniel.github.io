@@ -16,8 +16,8 @@ function GameCard({ titel, pagina }) {
       </div>
       <div className="game-card__content">
         <h3>{titel}</h3>
-        <p lang="en">{pagina.extract || "Er is nog geen beschrijving beschikbaar."}</p>
-        <a href={`https://en.wikipedia.org/wiki/${encodeURIComponent(pagina.title.replaceAll(" ", "_"))}`}>
+        <p lang={pagina.taal}>{pagina.extract || "Er is nog geen beschrijving beschikbaar."}</p>
+        <a href={`https://${pagina.taal}.wikipedia.org/wiki/${encodeURIComponent(pagina.title.replaceAll(" ", "_"))}`}>
           Lees meer op Wikipedia ↗
         </a>
       </div>

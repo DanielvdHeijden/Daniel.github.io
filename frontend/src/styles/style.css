@@ -209,10 +209,13 @@ footer {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Zelfde breedte en binnenmarge als .container, zodat de footer
+   op één lijn staat met de header en de pagina-inhoud. */
 .portfolio-footer__inner {
   width: 100%;
-  max-width: 1210px;
+  max-width: 1200px;
   margin: 0 auto;
+  padding: 0 15px;
 }
 
 .portfolio-footer__eyebrow {
@@ -294,12 +297,6 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .portfolio-footer__btn {
     transition: none;
-  }
-}
-
-@media (max-width: 760px) {
-  .contact-btn {
-    display: none;
   }
 }
 

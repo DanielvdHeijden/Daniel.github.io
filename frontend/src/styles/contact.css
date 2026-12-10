@@ -72,9 +72,12 @@
   font-size: 13px;
 }
 
-/* Groene formulierkaart */
+/* Groene formulierkaart.
+   In de HTML staat de kop vóór het formulier (goede volgorde op mobiel en
+   voor schermlezers); op brede schermen staat de kaart links. */
 
 .contact-card {
+  order: -1;
   min-width: 0;
   padding: 36px;
   border-radius: 24px;
@@ -244,6 +247,10 @@
   .contact-page__grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 36px;
+  }
+
+  .contact-card {
+    order: 0;
   }
 
   .contact-page__content h1 {

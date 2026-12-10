@@ -50,6 +50,13 @@ main:focus {
   font-weight: 500;
 }
 
+/* .header-account a is specifieker dan .btn-primary: zonder deze regel
+   werd de tekst van de contactknop donkergrijs op een donkere knop. */
+.header-account .contact-btn {
+  color: #fff;
+  text-decoration: none;
+}
+
 .header-account__user {
   display: inline-flex;
   align-items: center;
@@ -95,6 +102,38 @@ main:focus {
   }
 }
 
+/* Mobiel: logo en account/contact op de eerste regel, menu eronder.
+   Zo blijft de header twee regels hoog, ook als de aanmeldstatus nog laadt. */
+@media (max-width: 760px) {
+  .header-inner {
+    gap: 10px 16px;
+  }
+
+  .header-account {
+    order: 2;
+    gap: 14px;
+    margin-left: auto;
+  }
+
+  .main-nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .header-account .contact-btn {
+    display: inline-flex;
+    min-height: 36px;
+    padding: 6px 16px;
+    font-size: 13px;
+  }
+
+  .header-account__user {
+    max-width: 140px;
+  }
+}
+
 /* Algemene pagina-opbouw */
 
 .pagina {
@@ -131,7 +170,9 @@ main:focus {
   font-size: 18px;
 }
 
-.detail {
+/* De container houdt de normale breedte (links uitgelijnd met de header);
+   alleen de inhoud krijgt een prettige leesbreedte. */
+.detail > * {
   max-width: 820px;
 }
 

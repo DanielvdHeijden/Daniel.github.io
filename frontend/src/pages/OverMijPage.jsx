@@ -45,13 +45,9 @@ export default function OverMijPage() {
           <div className="portfolio-about__grid">
             <div className="portfolio-about__content">
               <h1 id="about-title">
-                Nieuwsgierig van
+                Nieuwsgierig van nature.
                 <br />
-                nature.
-                <br />
-                Developer in de
-                <br />
-                praktijk.
+                Developer in de praktijk.
               </h1>
               <h2>Hoi, ik ben Daniel.</h2>
               <p>
