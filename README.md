@@ -11,6 +11,8 @@ Mijn portfolio-website als **Single-Page Application** (React + Vite), gekoppeld
 
 ```
 Daniel.github.io/
+├── index.html, projecten.html, blog.html, contact.html, 404.html
+├── css/, js/, img/, components/   ← statische portfolio-site (GitHub Pages)
 ├── frontend/              ← React-app (Vite, JavaScript, React Router)  ← opdracht 5
 │   ├── vite.config.js     ← Vite-proxy: /api → http://localhost:5176
 │   └── src/
@@ -23,7 +25,7 @@ Daniel.github.io/
 └── api/                   ← ASP.NET Core API + xUnit-tests (opdrachten 3 en 4, zie api/README.md)
 ```
 
-De oude Multi-Page versie (losse HTML-pagina's met `css/` en `js/`) is omgebouwd naar deze React-app en daarom verwijderd; hij staat nog in de git-geschiedenis.
+De statische site in de hoofdmap blijft de portfolio die via GitHub Pages online staat. De React-app in `frontend/` is een uitbreiding daarop: die praat met de API en draait lokaal naast de backend.
 
 ## Snel starten
 
@@ -226,7 +228,7 @@ Passed!  - Failed:     0, Passed:    75, Skipped:     0, Total:    75, Duration:
 
 ---
 
-## Opdracht 1: verzoeken van de statische site (oude MPA-versie, inmiddels verwijderd)
+## Opdracht 1: verzoeken van de statische site (statische site in de hoofdmap)
 
 Stap 1: De bezoeker opent een pagina of klikt op een navigatielink.
 Stap 2: De browser stuurt een HTTP GET-request naar de webserver voor het HTML-bestand.
